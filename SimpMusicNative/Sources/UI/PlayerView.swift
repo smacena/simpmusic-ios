@@ -17,6 +17,9 @@ struct PlayerView: View {
     @State private var showInfo = false
     @State private var showSleep = false
     @State private var addTo: Track?
+    /// Lyrics as subtitles over the video (on by default, as in every SimpMusic style).
+    @State private var showSubtitle = true
+    @State private var showFullscreen = false
 
     /// "classic" (SimpMusic), "expressive" (Material 3 Expressive tonal pills) or "apple" (Apple Music).
     @AppStorage("player.style") private var style = "classic"
@@ -25,10 +28,11 @@ struct PlayerView: View {
         Group {
             switch style {
             case "expressive": expressiveLayout
-            case "apple": AppleMusicPlayer(onDismiss: { dismiss() }, menu: AnyView(moreMenuItems), onInfo: { showInfo = true })
+            case "apple": AppleMusicPlayer(onDismiss: { dismiss() }, menu: AnyView(moreMenuItems), onInfo: { showInfo = true }, onFullscreen: { showFullscreen = true })
                 .onAppear { artwork.update(player.current?.artworkLarge) }
             case "soundcloud": SoundCloudPlayer(onDismiss: { dismiss() }, menu: AnyView(moreMenuItems), onInfo: { showInfo = true },
-                                                onLyrics: { showLyrics = true }, onQueue: { showQueue = true }, onAdd: { addTo = player.current })
+                                                onLyrics: { showLyrics = true }, onQueue: { showQueue = true }, onAdd: { addTo = player.current },
+                                                onFullscreen: { showFullscreen = true })
                 .onAppear { artwork.update(player.current?.artworkLarge) }
             default: standardLayout
             }
@@ -37,6 +41,15 @@ struct PlayerView: View {
         .gesture(DragGesture(minimumDistance: 30).onEnded { if $0.translation.height > 80 { dismiss() } })
         .onAppear { refresh() }
         .onChange(of: player.current?.id) { _, _ in refresh() }
+        // Leaving the fullscreen video lands where the player was opened from, as navigateUp() there.
+        .fullScreenCover(isPresented: $showFullscreen, onDismiss: { dismiss() }) {
+            FullscreenVideoView().environmentObject(player)
+        }
+        .onAppear {
+            if ProcessInfo.processInfo.arguments.contains("-ui-fullscreen") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { showFullscreen = true }
+            }
+        }
         .modifier(PlayerSheets(showQueue: $showQueue, showLyrics: $showLyrics, addTo: $addTo, showInfo: $showInfo, showSleep: $showSleep, sleepActive: player.sleepDeadline != nil || player.sleepAtEndOfTrack, player: player))
     }
 
@@ -178,54 +191,14 @@ struct PlayerView: View {
     }
 
     @ViewBuilder
-    private var moreMenuItems: some View {
-            if let track = player.current {
-                Button { downloads.download(track) } label: {
-                    Label(Downloads.localFile(for: track.id) != nil ? "Baixada" : "Baixar", systemImage: "arrow.down.circle")
-                }
-                .disabled(Downloads.localFile(for: track.id) != nil)
-                Button { library.toggleFavorite(track) } label: {
-                    Label(library.isFavorite(track) ? "Remover dos favoritos" : "Favoritar", systemImage: "heart")
-                }
-                Button { player.startRadio(track) } label: { Label("Iniciar rádio", systemImage: "dot.radiowaves.left.and.right") }
-                Button { ArtistRouter.shared.open(name: track.artist) } label: { Label("Ir ao artista", systemImage: "person.circle") }
-            }
-            Button { showSleep = true } label: { Label(sleepLabel, systemImage: "moon.zzz") }
-            Menu {
-                ForEach([0.75, 1.0, 1.25, 1.5, 2.0], id: \.self) { rate in
-                    Button { player.setRate(Float(rate)) } label: {
-                        if player.rate == Float(rate) { Label("\(rate, specifier: "%.2g")x", systemImage: "checkmark") } else { Text("\(rate, specifier: "%.2g")x") }
-                    }
-                }
-            } label: { Label("Velocidade", systemImage: "speedometer") }
-            Menu {
-                ForEach([-4, -3, -2, -1, 0, 1, 2, 3, 4], id: \.self) { st in
-                    Button { player.setPitch(st) } label: {
-                        let name = st == 0 ? "Original" : (st > 0 ? "+\(st)" : "\(st)")
-                        if player.pitchSemitones == st { Label(name, systemImage: "checkmark") } else { Text(name) }
-                    }
-                }
-            } label: { Label("Tom", systemImage: "tuningfork") }
-            if let track = player.current {
-                ShareLink(item: URL(string: "https://music.youtube.com/watch?v=\(track.id)")!) { Label("Compartilhar", systemImage: "square.and.arrow.up") }
-            }
-    }
-
-    private var sleepLabel: String {
-        if player.sleepAtEndOfTrack { return "Temporizador: fim da música" }
-        if let d = player.sleepDeadline { return "Temporizador: \(max(1, Int(d.timeIntervalSinceNow / 60))) min" }
-        return "Temporizador de sono"
-    }
+    private var moreMenuItems: some View { PlayerMoreMenu(showSleep: $showSleep) }
 
     @ViewBuilder
     private var cover: some View {
         if player.videoMode {
             ZStack {
-                VideoView(player: player.videoPlayer)
-                if !player.videoReady {
-                    artworkImage
-                    ProgressView().tint(.white).padding(10).background(.black.opacity(0.4), in: Circle())
-                }
+                VideoWithSubtitle(showSubtitle: showSubtitle, scaledDown: true)
+                InlineVideoControls(showSubtitle: $showSubtitle, onFullscreen: { showFullscreen = true })
             }
             .aspectRatio(16 / 9, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: 8))
@@ -510,5 +483,53 @@ struct PlayerSheets: ViewModifier {
                 Button("Fim da música") { player.setSleepTimerEndOfTrack() }
                 if sleepActive { Button("Desligar", role: .destructive) { player.cancelSleepTimer() } }
             }
+    }
+}
+
+/// The ⋯ menu of every player style and of the fullscreen video (NowPlayingBottomSheet's items).
+struct PlayerMoreMenu: View {
+    @EnvironmentObject private var player: PlayerEngine
+    @ObservedObject private var library = Library.shared
+    @ObservedObject private var downloads = Downloads.shared
+    @Binding var showSleep: Bool
+
+    var body: some View {
+
+            if let track = player.current {
+                Button { downloads.download(track) } label: {
+                    Label(Downloads.localFile(for: track.id) != nil ? "Baixada" : "Baixar", systemImage: "arrow.down.circle")
+                }
+                .disabled(Downloads.localFile(for: track.id) != nil)
+                Button { library.toggleFavorite(track) } label: {
+                    Label(library.isFavorite(track) ? "Remover dos favoritos" : "Favoritar", systemImage: "heart")
+                }
+                Button { player.startRadio(track) } label: { Label("Iniciar rádio", systemImage: "dot.radiowaves.left.and.right") }
+                Button { ArtistRouter.shared.open(name: track.artist) } label: { Label("Ir ao artista", systemImage: "person.circle") }
+            }
+            Button { showSleep = true } label: { Label(sleepLabel, systemImage: "moon.zzz") }
+            Menu {
+                ForEach([0.75, 1.0, 1.25, 1.5, 2.0], id: \.self) { rate in
+                    Button { player.setRate(Float(rate)) } label: {
+                        if player.rate == Float(rate) { Label("\(rate, specifier: "%.2g")x", systemImage: "checkmark") } else { Text("\(rate, specifier: "%.2g")x") }
+                    }
+                }
+            } label: { Label("Velocidade", systemImage: "speedometer") }
+            Menu {
+                ForEach([-4, -3, -2, -1, 0, 1, 2, 3, 4], id: \.self) { st in
+                    Button { player.setPitch(st) } label: {
+                        let name = st == 0 ? "Original" : (st > 0 ? "+\(st)" : "\(st)")
+                        if player.pitchSemitones == st { Label(name, systemImage: "checkmark") } else { Text(name) }
+                    }
+                }
+            } label: { Label("Tom", systemImage: "tuningfork") }
+            if let track = player.current {
+                ShareLink(item: URL(string: "https://music.youtube.com/watch?v=\(track.id)")!) { Label("Compartilhar", systemImage: "square.and.arrow.up") }
+            }
+    }
+
+    private var sleepLabel: String {
+        if player.sleepAtEndOfTrack { return "Temporizador: fim da música" }
+        if let d = player.sleepDeadline { return "Temporizador: \(max(1, Int(d.timeIntervalSinceNow / 60))) min" }
+        return "Temporizador de sono"
     }
 }

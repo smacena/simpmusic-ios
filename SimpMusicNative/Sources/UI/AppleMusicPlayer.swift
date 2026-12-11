@@ -16,6 +16,8 @@ struct AppleMusicPlayer: View {
     let onDismiss: () -> Void
     let menu: AnyView
     let onInfo: () -> Void
+    var onFullscreen: () -> Void = {}
+    @State private var showSubtitle = true
 
     var body: some View {
         ZStack {
@@ -71,7 +73,10 @@ struct AppleMusicPlayer: View {
                 .aspectRatio(1, contentMode: .fit)
                 .overlay {
                     if player.videoMode {
-                        VideoView(player: player.videoPlayer)
+                        ZStack {
+                            VideoWithSubtitle(showSubtitle: showSubtitle, scaledDown: true)
+                            InlineVideoControls(look: .dim, showSubtitle: $showSubtitle, onFullscreen: onFullscreen)
+                        }
                     } else {
                         AsyncImage(url: player.current?.artworkLarge) { $0.resizable().scaledToFill() } placeholder: { artwork.color }
                     }

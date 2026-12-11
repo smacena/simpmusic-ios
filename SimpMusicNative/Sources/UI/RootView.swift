@@ -43,6 +43,7 @@ struct RootView: View {
         .onAppear {
             if let style = Self.arg("-ui-style") { UserDefaults.standard.set(style, forKey: "player.style") }
             if Self.args.contains("-ui-demo") { player.loadDemo() }
+            if Self.args.contains("-ui-video") { player.showVideoLayoutForScreenshot() }
             switch Self.arg("-ui-tab") {
             case "library": tab = .library
             case "search": tab = .search

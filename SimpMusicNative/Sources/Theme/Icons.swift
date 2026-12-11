@@ -21,5 +21,6 @@ extension Image {
         "xmark": "Close", "square.and.arrow.up": "Share", "speaker.fill": "VolumeDown", "speaker.wave.3.fill": "VolumeUp",
         "plus": "Add", "checkmark": "Check", "arrow.down.circle": "DownloadForOfflineOutlined",
         "arrow.down.circle.fill": "DownloadForOffline", "chevron.right": "ArrowForwardIos", "house.fill": "Home",
+        "gobackward.5": "Replay5", "goforward.5": "Forward5",
     ]
 }

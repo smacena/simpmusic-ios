@@ -27,6 +27,11 @@ final class PlayerEngine: ObservableObject {
     @Published private(set) var videoReady = false
     /// The player whose picture the video view shows.
     var avPlayer: AVPlayer { player }
+    /// How much of the current song is loaded, 0…1 (the grey buffer bar of the fullscreen video).
+    var bufferedFraction: Double {
+        guard duration > 0, let range = player.currentItem?.loadedTimeRanges.last?.timeRangeValue else { return 0 }
+        return min(1, max(0, (range.start + range.duration).seconds / duration))
+    }
     @Published private(set) var sleepDeadline: Date?
     @Published private(set) var sleepAtEndOfTrack = false
     private var sleepTask: Task<Void, Never>?
@@ -222,6 +227,10 @@ final class PlayerEngine: ObservableObject {
     func cycleRepeat() { repeatMode = (repeatMode + 1) % 3 }
 
     /// Screenshot runs only: a sample song in the queue, not loaded (nothing plays).
+    /// Screenshot runs (`-ui-video`): the player lays out as for a music video (the cover stands in
+    /// for the picture, as while a video loads) without fetching anything.
+    func showVideoLayoutForScreenshot() { videoMode = true }
+
     func loadDemo() {
         let demo = Track(id: "lYBUbBu4W08", title: "Música de exemplo", artist: "Artista",
                          thumbnail: URL(string: "https://i.ytimg.com/vi/lYBUbBu4W08/hqdefault.jpg"), durationText: "3:30")

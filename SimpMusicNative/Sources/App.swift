@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct SimpMusicApp: App {
+    @UIApplicationDelegateAdaptor(AppOrientation.self) private var orientation
     @StateObject private var player = PlayerEngine.shared
     @StateObject private var effects = AudioEffects.shared
     @Environment(\.scenePhase) private var phase

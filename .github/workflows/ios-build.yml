@@ -62,6 +62,9 @@ jobs:
           NAME=search shot -ui-tab search
           NAME=tab-analytics shot -ui-tab analytics
           for style in classic expressive apple soundcloud; do NAME=player-$style shot -ui-style $style -ui-player; done
+          for style in classic expressive apple soundcloud; do NAME=player-video-$style shot -ui-style $style -ui-player -ui-video -ui-overlay; done
+          NAME=fullscreen-video shot -ui-player -ui-video -ui-fullscreen -ui-overlay
+          NAME=fullscreen-video-clean shot -ui-player -ui-video -ui-fullscreen
           NAME=local-playlist shot -ui-screen localplaylist
           NAME=playlist shot -debugScreen playlist:PL4fGSI1pDJn6puJdseH2Rt9sMvt9E2M4i
           NAME=playlist-radio shot -debugScreen playlist:RDAMVMdQw4w9WgXcQ

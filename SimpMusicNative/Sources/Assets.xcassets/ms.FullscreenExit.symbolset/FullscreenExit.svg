@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="3300" height="2200">
+ <g id="Notes"><text>Material Symbols Rounded (Apache 2.0), from SimpMusic's ui/icon/FullscreenExit.kt</text></g>
+ <g id="Guides">
+  <line id="Baseline-S" x1="263" x2="3036" y1="696" y2="696" stroke="black"/>
+  <line id="Capline-S" x1="263" x2="3036" y1="625.541" y2="625.541" stroke="black"/>
+  <line id="Baseline-M" x1="263" x2="3036" y1="1126" y2="1126" stroke="black"/>
+  <line id="Capline-M" x1="263" x2="3036" y1="1055.54" y2="1055.54" stroke="black"/>
+  <line id="Baseline-L" x1="263" x2="3036" y1="1556" y2="1556" stroke="black"/>
+  <line id="Capline-L" x1="263" x2="3036" y1="1485.54" y2="1485.54" stroke="black"/>
+  <line id="left-margin-Regular-M" x1="1391.00" x2="1391.00" y1="1030.79" y2="1150.12" stroke="black"/>
+  <line id="right-margin-Regular-M" x1="1491.80" x2="1491.80" y1="1030.79" y2="1150.12" stroke="black"/>
+ </g>
+ <g id="Symbols">
+  <g id="Regular-M" transform="matrix(4.2 0 0 4.2 1391.0 1040.370)">
+   <path d="M6 18 H4 Q3.58 18 3.29 17.71 Q3 17.43 3 17 T3.29 16.29 T4 16 H7 q0.43 0 0.71 0.29 T8 17 v3 q0 0.43 -0.29 0.71 T7 21 Q6.58 21 6.29 20.71 Q6 20.43 6 20 V18 Z m12 0 v2 q0 0.43 -0.29 0.71 T17 21 T16.29 20.71 Q16 20.43 16 20 V17 q0 -0.43 0.29 -0.71 T17 16 h3 q0.43 0 0.71 0.29 T21 17 t-0.29 0.71 T20 18 H18 Z M6 6 V4 Q6 3.57 6.29 3.29 T7 3 T7.71 3.29 T8 4 V7 Q8 7.43 7.71 7.71 T7 8 H4 Q3.58 8 3.29 7.71 Q3 7.43 3 7 T3.29 6.29 T4 6 H6 Z M18 6 h2 q0.43 0 0.71 0.29 T21 7 T20.71 7.71 T20 8 H17 Q16.58 8 16.29 7.71 Q16 7.43 16 7 V4 Q16 3.57 16.29 3.29 T17 3 t0.71 0.29 T18 4 V6 Z"/>
+  </g>
+ </g>
+</svg>

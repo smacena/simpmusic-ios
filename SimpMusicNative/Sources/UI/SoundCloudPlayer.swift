@@ -5,8 +5,8 @@ import SwiftUI
 /// card; title, artist and a "Song info" chip sit on black strips at its top-left; dismiss, output,
 /// lyrics and add-to-playlist run down its top-right; the waveform slides past a playhead fixed at
 /// the centre, with the current lyric above it; like, shuffle, repeat, queue and more along the
-/// bottom. Playing, a tap on the card pauses; paused, the artwork blurs and dims and ⏪5 · ⏮ · ▶ ·
-/// ⏭ · 5⏩ come up across the middle, and the waveform folds into a line.
+/// bottom. Playing, a tap on the card pauses; paused, the artwork blurs and dims and ⏮ · ▶ · ⏭
+/// (with ⏪5 / 5⏩ outside for a music video) come up across the middle, and the waveform folds into a line.
 struct SoundCloudPlayer: View {
     @EnvironmentObject private var player: PlayerEngine
     @ObservedObject private var artwork = ArtworkColor.shared
@@ -19,6 +19,9 @@ struct SoundCloudPlayer: View {
     let onLyrics: () -> Void
     let onQueue: () -> Void
     let onAdd: () -> Void
+    var onFullscreen: () -> Void = {}
+    /// Lyrics as subtitles on the video, on by default as in the other styles.
+    @State private var showSubtitle = true
 
     var body: some View {
         let scheme = TonalScheme(seed: artwork.color)
@@ -30,6 +33,15 @@ struct SoundCloudPlayer: View {
                         AsyncImage(url: player.current?.artworkLarge) { $0.resizable().scaledToFill() } placeholder: { scheme.surfaceContainerHigh }
                             .blur(radius: paused ? 24 : 0)
                             .overlay(Color.black.opacity(paused ? 0.35 : 0))
+                    }
+                    .overlay {
+                        // A music video plays fitted inside the card, its lyric line as a subtitle.
+                        if player.videoMode {
+                            VideoWithSubtitle(showSubtitle: showSubtitle, scaledDown: true)
+                                .aspectRatio(16 / 9, contentMode: .fit)
+                                .frame(maxHeight: .infinity, alignment: .center)
+                                .allowsHitTesting(false)
+                        }
                     }
                     .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                     .contentShape(Rectangle())
@@ -53,17 +65,24 @@ struct SoundCloudPlayer: View {
                     ZStack { round("headphones") {}; RoutePicker().opacity(0.02).frame(width: 40, height: 40) }
                     round("quote.bubble", action: onLyrics)
                     round("text.badge.plus", action: onAdd)
+                    // A music video gets what the other styles put over theirs: fullscreen and subtitles.
+                    if player.videoMode {
+                        roundImage("ms.Fullscreen", action: onFullscreen)
+                        if lyrics.lines != nil {
+                            roundImage(showSubtitle ? "ms.SubtitlesOff" : "ms.Subtitles") { showSubtitle.toggle() }
+                        }
+                    }
                     Spacer()
                 }
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .padding(14)
                 if paused {
                     HStack(spacing: 18) {
-                        roundBig("gobackward.5", 44, 22) { player.seek(to: max(0, player.position - 5)) }
+                        if player.videoMode { roundBig("gobackward.5", 44, 26) { player.seek(to: max(0, player.position - 5)) } }
                         roundBig("backward.end.fill", 52, 26) { player.previous() }
                         roundBig("play.fill", 76, 38) { player.togglePlayPause() }
                         roundBig("forward.end.fill", 52, 26) { player.next() }
-                        roundBig("goforward.5", 44, 22) { player.seek(to: min(player.duration, player.position + 5)) }
+                        if player.videoMode { roundBig("goforward.5", 44, 26) { player.seek(to: min(player.duration, player.position + 5)) } }
                     }
                 }
             }
@@ -108,6 +127,13 @@ struct SoundCloudPlayer: View {
     private func round(_ icon: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(icon: icon).font(.system(size: 18, weight: .medium)).frame(width: 40, height: 40)
+                .background(.ultraThinMaterial, in: Circle())
+        }
+    }
+
+    private func roundImage(_ asset: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(asset).font(.system(size: 18, weight: .medium)).frame(width: 40, height: 40)
                 .background(.ultraThinMaterial, in: Circle())
         }
     }
