@@ -95,14 +95,17 @@ struct StatsView: View {
                                 if receiptReady {
                                     EntryCard(title: "Seu recibo de escuta", subtitle: "\(receiptPeriod(m)), impresso e pronto para compartilhar.",
                                               icon: "square.and.arrow.up", action: { showReceipt = true }) {
-                                        ZStack(alignment: .top) {
-                                            Color(red: 0x14 / 255, green: 0x14 / 255, blue: 0x14 / 255)
-                                            ListeningReceiptPaper(receipt: receipt(m))
-                                                .frame(width: 400)
-                                                .scaleEffect(0.17, anchor: .top)
-                                                .offset(y: 8)
-                                        }
-                                        .clipped()
+                                        // scaleEffect does not change layout: the paper keeps its full size,
+                                        // so it hangs from the slot's top edge as an overlay before scaling.
+                                        Color(red: 0x14 / 255, green: 0x14 / 255, blue: 0x14 / 255)
+                                            .overlay(alignment: .top) {
+                                                ListeningReceiptPaper(receipt: receipt(m))
+                                                    .frame(width: 400)
+                                                    .fixedSize(horizontal: false, vertical: true)
+                                                    .scaleEffect(0.17, anchor: .top)
+                                                    .offset(y: 8)
+                                            }
+                                            .clipped()
                                     }
                                 }
                                 if wrappedReady { wrappedCard }
