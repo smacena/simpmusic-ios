@@ -67,10 +67,9 @@ struct StatsView: View {
         return Color(red: r * 0.55, green: g * 0.55, blue: b * 0.55)
     }
 
-    private var wrappedReady: Bool {
-        let year = Calendar.current.component(.year, from: Date())
-        return library.plays.contains { Calendar.current.component(.year, from: $0.date) == year }
-    }
+    /// Same gate as the Analytics screen: the entry appears only when the reel can open (Ready).
+    private var wrappedYear: WrappedYear? { WrappedState.compose(plays: library.plays, meta: library.songMeta).ready }
+    private var wrappedReady: Bool { wrappedYear != nil }
 
     var body: some View {
         let m = model
@@ -108,7 +107,7 @@ struct StatsView: View {
                                             .clipped()
                                     }
                                 }
-                                if wrappedReady { wrappedCard }
+                                if let wy = wrappedYear { wrappedCard(wy) }
                             }
                             .padding(.horizontal, Self.inset)
                         }
@@ -260,13 +259,11 @@ struct StatsView: View {
 
     static func signed(_ delta: Int) -> String { delta >= 0 ? "+\(delta)%" : "\(delta)%" }
 
-    private var wrappedCard: some View {
-        let year = Calendar.current.component(.year, from: Date())
-        let events = library.plays.filter { Calendar.current.component(.year, from: $0.date) == year }
-        let minutes = Int(events.reduce(0) { $0 + $1.seconds } / 60)
-        let artists = Set(events.map { Analytics.artistKey($0, library.songMeta) }).count
-        let cover = Analytics.topTracks(events).first?.track.artworkLarge
-        return EntryCard(title: "Seu Wrapped \(year) está pronto", subtitle: "\(minutes) minutos, \(artists) artistas e um favorito bem óbvio.",
+    /// WrappedEntryCard: cover is the top track, else album, else artist.
+    private func wrappedCard(_ w: WrappedYear) -> some View {
+        let cover = w.topTracks.first?.track.artworkLarge ?? w.topAlbums.first?.thumbnail ?? w.topArtists.first?.thumbnail
+        return EntryCard(title: "Seu Wrapped \(String(w.year)) está pronto",
+                         subtitle: "\(WrappedFormat.count(Int(w.stats.listenedSeconds) / 60)) minutos, \(WrappedFormat.count(w.stats.distinctArtists)) artistas e um favorito bem óbvio.",
                          icon: "play.fill", action: { showWrapped = true }) {
             AsyncImage(url: cover) { $0.resizable().scaledToFill() } placeholder: { Theme.surfaceHigh }
         }

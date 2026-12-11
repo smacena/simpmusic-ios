@@ -67,6 +67,8 @@ jobs:
           NAME=playlist-radio shot -debugScreen playlist:RDAMVMdQw4w9WgXcQ
           NAME=artist shot -debugScreen artist:UCIaFw5VBEK8qaW6nRpx_qnw
           NAME=stats shot -debugScreen stats
+          NAME=wrapped-empty shot -debugScreen wrapped-empty
+          for i in 0 1 2 3 4 5 6 7 8 9; do NAME=wrapped-$i shot -debugScreen wrapped:$i; done
       - uses: actions/upload-artifact@v4
         with:
           name: screenshots

@@ -265,12 +265,12 @@ final class Library: ObservableObject {
     }
 
     /// Screenshot runs: a fixed listening history over the last 10 days (stats screen).
-    func demoPlays() {
+    func demoPlays(days: Int = 10) {
         guard plays.isEmpty else { return }
         let ids = ["lYBUbBu4W08", "kJQP7kiw5Fk", "JGwWNGJdvx8", "fJ9rUzIMcZQ", "hT_nvWreIhg"]
         let now = Date()
         var out: [PlayEvent] = []
-        for day in 0..<10 {
+        for day in 0..<days {
             for k in 0..<(3 + day % 4) {
                 let v = ids[(day + k * k) % ids.count]
                 let t = Track(id: v, title: "Música \(ids.firstIndex(of: v)! + 1)", artist: "Artista \(ids.firstIndex(of: v)! % 3 + 1)",

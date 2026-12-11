@@ -84,6 +84,13 @@ struct RootView: View {
             NavigationStack { StatsView().onAppear { Library.shared.demoPlays() } }.environmentObject(PlayerEngine.shared)
                 .environmentObject(Library.shared).environmentObject(Downloads.shared)
         }
+        // `wrapped:<card>` opens the reel paused at a card over 45 days of sample history;
+        // `wrapped-empty` shows the not-enough-data screen.
+        .fullScreenCover(isPresented: .constant(UserDefaults.standard.string(forKey: "debugScreen")?.hasPrefix("wrapped") == true)) {
+            let raw = UserDefaults.standard.string(forKey: "debugScreen")!
+            WrappedView(startCard: Int(raw.split(separator: ":").last ?? "") ?? 0, paused: true)
+                .onAppear { if raw.hasPrefix("wrapped:") { Library.shared.demoPlays(days: 45) } }
+        }
         .sheet(isPresented: .constant(UserDefaults.standard.string(forKey: "debugScreen")?.hasPrefix("mood:") == true)) {
             NavigationStack { MoodView(params: String(UserDefaults.standard.string(forKey: "debugScreen")!.dropFirst(5)), fallbackTitle: "") }.environmentObject(PlayerEngine.shared)
         }

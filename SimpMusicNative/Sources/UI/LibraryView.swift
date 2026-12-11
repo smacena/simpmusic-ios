@@ -209,17 +209,17 @@ struct WrappedLibraryView: View {
 
     var body: some View {
         List {
-            Button { showWrapped = true } label: {
-                HStack {
-                    Image(icon: "sparkles")
-                    Text("SimpMusic Wrapped \(String(Calendar.current.component(.year, from: Date())))").font(Theme.poppins(17, .bold))
-                    Spacer()
-                    Image(icon: "chevron.right")
+            // LibraryWrappedTab: the entry card only when the reel can open.
+            if let w = WrappedState.compose(plays: library.plays, meta: library.songMeta).ready {
+                let cover = w.topTracks.first?.track.artworkLarge ?? w.topAlbums.first?.thumbnail
+                EntryCard(title: "Seu Wrapped \(String(w.year)) está pronto",
+                          subtitle: "\(WrappedFormat.count(Int(w.stats.listenedSeconds) / 60)) minutos, \(WrappedFormat.count(w.stats.distinctArtists)) artistas e um favorito bem óbvio.",
+                          icon: "play.fill", action: { showWrapped = true }) {
+                    AsyncImage(url: cover) { $0.resizable().scaledToFill() } placeholder: { Theme.surfaceHigh }
                 }
-                .foregroundStyle(.white).padding(16)
-                .background(LinearGradient(colors: [Theme.seed.opacity(0.8), .purple.opacity(0.6)], startPoint: .leading, endPoint: .trailing), in: RoundedRectangle(cornerRadius: 14))
+                .listRowBackground(Theme.background)
+                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
             }
-            .listRowBackground(Theme.background)
             Section("Retrospectivas do mês") {
                 ForEach(months, id: \.title) { month in
                     NavigationLink {
