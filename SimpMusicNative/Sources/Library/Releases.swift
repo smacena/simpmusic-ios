@@ -294,7 +294,7 @@ struct NotificationsView: View {
 
     private func releaseCard(_ r: Releases.Release, isAlbum: Bool) -> some View {
         NavigationLink {
-            CollectionView(collection: InnerTube.Collection(browseId: r.browseId, title: r.title, subtitle: "", thumbnail: r.thumbnail))
+            CollectionDestination(collection: InnerTube.Collection(browseId: r.browseId, title: r.title, subtitle: "", thumbnail: r.thumbnail))
         } label: {
             VStack(alignment: .leading, spacing: 4) {
                 AsyncImage(url: r.thumbnail) { $0.resizable().scaledToFill() } placeholder: { Theme.surfaceHigh }

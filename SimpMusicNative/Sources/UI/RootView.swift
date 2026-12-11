@@ -71,6 +71,9 @@ struct RootView: View {
             let raw = String(UserDefaults.standard.string(forKey: "debugScreen")!.dropFirst(7)).split(separator: "|").map(String.init)
             NavigationStack { BrowseView(browseId: raw[0], params: raw.count > 1 ? raw[1] : nil, title: nil) }.environmentObject(PlayerEngine.shared)
         }
+        .sheet(isPresented: .constant(UserDefaults.standard.string(forKey: "debugScreen")?.hasPrefix("album:") == true)) {
+            NavigationStack { AlbumView(browseId: String(UserDefaults.standard.string(forKey: "debugScreen")!.dropFirst(6))) }.environmentObject(PlayerEngine.shared)
+        }
         .sheet(isPresented: .constant(UserDefaults.standard.string(forKey: "debugScreen")?.hasPrefix("mood:") == true)) {
             NavigationStack { MoodView(params: String(UserDefaults.standard.string(forKey: "debugScreen")!.dropFirst(5)), fallbackTitle: "") }.environmentObject(PlayerEngine.shared)
         }

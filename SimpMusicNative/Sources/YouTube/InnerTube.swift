@@ -606,6 +606,66 @@ actor InnerTube {
         return nil
     }
 
+    // MARK: Album page (AlbumViewModel / AlbumParser)
+
+    struct AlbumPage {
+        let browseId: String
+        let title: String
+        let artistName: String
+        let artistId: String?
+        /// "Album" / "Single" / "EP" from the subtitle, and its year.
+        let category: String
+        let year: String
+        let description: String?
+        let thumbnail: URL?
+        /// OLAK5uy_… — the playlist the album plays and shares as.
+        let audioPlaylistId: String?
+        let tracks: [Track]
+        let otherVersions: [Collection]
+    }
+
+    /// The album's responsive header (title, artist strapline, "Album • year", description, cover),
+    /// its tracks and the "Other versions" carousel, from one browse call. Tracks fall back to the
+    /// offline copy like collectionTracks.
+    func albumPage(_ browseId: String) async throws -> AlbumPage {
+        let json: [String: Any]
+        do {
+            json = try await post("browse", client: Self.webRemix, body: ["browseId": browseId])
+        } catch {
+            let cached = try await collectionTracks(browseId)
+            return AlbumPage(browseId: browseId, title: "", artistName: cached.first?.artist ?? "", artistId: nil, category: "Álbum", year: "",
+                             description: nil, thumbnail: cached.first?.thumbnail, audioPlaylistId: nil, tracks: cached, otherVersions: [])
+        }
+        let two = (json["contents"] as? [String: Any])?["twoColumnBrowseResultsRenderer"] as? [String: Any]
+        let tab = ((two?["tabs"] as? [[String: Any]])?.first?["tabRenderer"] as? [String: Any])?["content"] as? [String: Any]
+        let header = (((tab?["sectionListRenderer"] as? [String: Any])?["contents"] as? [[String: Any]])?.first)?["musicResponsiveHeaderRenderer"] as? [String: Any]
+        let strap = ((header?["straplineTextOne"] as? [String: Any])?["runs"] as? [[String: Any]]) ?? []
+        let artistRun = strap.first { (($0["navigationEndpoint"] as? [String: Any])?["browseEndpoint"]) != nil } ?? strap.first
+        let artistId = ((artistRun?["navigationEndpoint"] as? [String: Any])?["browseEndpoint"] as? [String: Any])?["browseId"] as? String
+        let subtitle = (((header?["subtitle"] as? [String: Any])?["runs"] as? [[String: Any]]) ?? []).compactMap { $0["text"] as? String }
+            .filter { $0.trimmingCharacters(in: .whitespaces) != "•" && !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        let descRuns = (((header?["description"] as? [String: Any])?["musicDescriptionShelfRenderer"] as? [String: Any])?["description"] as? [String: Any])?["runs"] as? [[String: Any]]
+        let cover = (Self.thumbs((((header?["thumbnail"] as? [String: Any])?["musicThumbnailRenderer"] as? [String: Any])?["thumbnail"])).last?["url"] as? String)
+            .flatMap(URL.init(string:)) ?? Self.firstThumbnail(json)
+        var tracks = Self.parseListItems(two?["secondaryContents"] ?? json)
+        if tracks.contains(where: { $0.thumbnail == nil }), let cover {
+            tracks = tracks.map { $0.thumbnail == nil ? Track(id: $0.id, title: $0.title, artist: $0.artist, thumbnail: cover, durationText: $0.durationText) : $0 }
+        }
+        let offline = UserDefaults.standard.object(forKey: "playlists.offline") as? Bool ?? true
+        if offline, let data = try? JSONEncoder().encode(tracks) { try? data.write(to: Self.cacheURL(browseId), options: .atomic) }
+        var others: [Collection] = []
+        for section in (((two?["secondaryContents"] as? [String: Any])?["sectionListRenderer"] as? [String: Any])?["contents"] as? [[String: Any]]) ?? [] {
+            guard let carousel = section["musicCarouselShelfRenderer"] as? [String: Any], let shelf = Self.parseShelf(carousel) else { continue }
+            for item in shelf.items { if case .collection(let c) = item { others.append(c) } }
+        }
+        let audio = Self.findString("audioPlaylistId", in: json) ?? Self.findString("playlistId", in: header)
+        return AlbumPage(browseId: browseId, title: Self.text(header?["title"]),
+                         artistName: strap.compactMap { $0["text"] as? String }.joined(), artistId: artistId,
+                         category: subtitle.first ?? "Álbum", year: subtitle.count > 1 ? subtitle[1] : "",
+                         description: descRuns.map { $0.compactMap { $0["text"] as? String }.joined() },
+                         thumbnail: cover, audioPlaylistId: audio, tracks: tracks, otherVersions: others)
+    }
+
     // MARK: Podcasts (PodcastRepositoryImpl.getPodcastData)
 
     struct PodcastEpisode: Identifiable, Hashable {

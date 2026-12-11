@@ -12,6 +12,16 @@ final class Library: ObservableObject {
     @Published private(set) var playlists: [LocalPlaylist] = []
     @Published private(set) var plays: [PlayEvent] = []
     @Published private(set) var podcasts: [SavedPodcast] = []
+    @Published private(set) var albums: [SavedAlbum] = []
+
+    /// An album the user hearted (AlbumEntity.liked): Library → Álbuns favoritos.
+    struct SavedAlbum: Identifiable, Codable, Hashable {
+        var id: String { browseId }
+        let browseId: String
+        let title: String
+        let artist: String
+        let thumbnail: URL?
+    }
 
     /// A podcast show the user hearted (PodcastsEntity.isFavorite): Library → Podcasts favoritos.
     struct SavedPodcast: Identifiable, Codable, Hashable {
@@ -76,6 +86,7 @@ final class Library: ObservableObject {
         playlists = load("playlists") ?? []
         plays = load("plays") ?? []
         podcasts = load("podcasts") ?? []
+        albums = load("albums") ?? []
     }
 
     func isFavoritePodcast(_ browseId: String) -> Bool { podcasts.contains { $0.browseId == browseId } }
@@ -83,6 +94,13 @@ final class Library: ObservableObject {
     func toggleFavoritePodcast(_ podcast: SavedPodcast) {
         if let i = podcasts.firstIndex(where: { $0.browseId == podcast.browseId }) { podcasts.remove(at: i) } else { podcasts.insert(podcast, at: 0) }
         save(podcasts, "podcasts")
+    }
+
+    func isLikedAlbum(_ browseId: String) -> Bool { albums.contains { $0.browseId == browseId } }
+
+    func toggleLikedAlbum(_ album: SavedAlbum) {
+        if let i = albums.firstIndex(where: { $0.browseId == album.browseId }) { albums.remove(at: i) } else { albums.insert(album, at: 0) }
+        save(albums, "albums")
     }
 
     // MARK: Own playlists

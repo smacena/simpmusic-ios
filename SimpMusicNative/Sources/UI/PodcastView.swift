@@ -10,6 +10,8 @@ struct CollectionDestination: View {
             ArtistView(browseId: collection.browseId, fallbackName: collection.title)
         } else if collection.browseId.hasPrefix("MPSP") {
             PodcastView(browseId: collection.browseId)
+        } else if collection.browseId.hasPrefix("MPRE") {
+            AlbumView(browseId: collection.browseId, fallback: collection)
         } else {
             CollectionView(collection: collection)
         }

@@ -13,7 +13,7 @@ struct MoreDestination: View {
         case "MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE":
             PodcastView(browseId: more.browseId)
         case "MUSIC_PAGE_TYPE_ALBUM", "MUSIC_PAGE_TYPE_AUDIOBOOK", "MUSIC_PAGE_TYPE_PLAYLIST":
-            CollectionView(collection: InnerTube.Collection(browseId: more.browseId, title: title, subtitle: "", thumbnail: nil))
+            CollectionDestination(collection: InnerTube.Collection(browseId: more.browseId, title: title, subtitle: "", thumbnail: nil))
         case "MUSIC_PAGE_TYPE_ARTIST", "MUSIC_PAGE_TYPE_USER_CHANNEL":
             ArtistView(browseId: more.browseId, fallbackName: title)
         case "MUSIC_PAGE_TYPE_ARTIST_DISCOGRAPHY":
