@@ -73,16 +73,22 @@ struct AppleMusicPlayer: View {
                 .aspectRatio(1, contentMode: .fit)
                 .overlay {
                     if player.videoMode {
-                        ZStack {
-                            VideoWithSubtitle(showSubtitle: showSubtitle, scaledDown: true)
-                            InlineVideoControls(look: .dim, showSubtitle: $showSubtitle, onFullscreen: onFullscreen)
-                        }
+                        VideoWithSubtitle(showSubtitle: false)
                     } else {
                         AsyncImage(url: player.current?.artworkLarge) { $0.resizable().scaledToFill() } placeholder: { artwork.color }
                     }
                 }
                 .clipped()
                 .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.72), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+                // Subtitle and controls sit above the fade, so they stay readable over the video.
+                .overlay {
+                    if player.videoMode {
+                        ZStack {
+                            VideoSubtitle(show: showSubtitle, scaledDown: true)
+                            InlineVideoControls(look: .dim, showSubtitle: $showSubtitle, onFullscreen: onFullscreen)
+                        }
+                    }
+                }
                 .padding(.top, 8)
             Spacer(minLength: 4)
             titleRow
