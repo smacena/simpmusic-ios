@@ -37,7 +37,7 @@ Tirada do código (telas em `composeApp/.../ui/screen`, opções de `SettingScre
 | Tela cheia / videoclipe com legendas | [x] | [x] |
 | Tela cheia gira para paisagem (FullScreenRotationImmersive do Android) | [ ] (actual do iOS vazio) | [x] |
 | Canvas Spotify / capa animada Apple Music | [x] | [ ] |
-| Comentários do vídeo | [x] | [ ] |
+| Comentários do vídeo | [x] | [x] |
 | Letras: fontes, palavra por palavra, tradução, romanização | [x] | [x] |
 | Letras: estilo Apple Music (desfoque, brilho) | [x] | [ ] parcial |
 | Letras: votar / enviar / tradução por IA | [x] | [ ] |
