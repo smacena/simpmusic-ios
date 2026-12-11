@@ -11,6 +11,7 @@ struct HomeView: View {
     @State private var chip = 0
     @State private var failed = false
     @State private var showSettings = false
+    @ObservedObject private var releases = Releases.shared
 
     var body: some View {
         ScrollView {
@@ -55,6 +56,9 @@ struct HomeView: View {
                     chipButton("Charts", 2)
                 }
                 .padding(1)
+            }
+            NavigationLink { NotificationsView() } label: {
+                Image(systemName: releases.items.isEmpty ? "bell" : "bell.badge").font(.system(size: 20)).foregroundStyle(.white).frame(width: 36, height: 36)
             }
             Button { showSettings = true } label: {
                 Image(icon: "gearshape.fill").font(.system(size: 22)).foregroundStyle(.white).frame(width: 36, height: 36)

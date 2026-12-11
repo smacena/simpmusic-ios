@@ -6,6 +6,7 @@ struct ArtistView: View {
     let fallbackName: String
     @State private var page: InnerTube.ArtistPage?
     @State private var failed = false
+    @ObservedObject private var releases = Releases.shared
 
     var body: some View {
         ScrollView {
@@ -15,6 +16,18 @@ struct ArtistView: View {
                         .frame(width: 180, height: 180)
                         .clipShape(Circle())
                     Text(page?.name.isEmpty == false ? page!.name : fallbackName).font(Theme.poppins(28, .bold)).foregroundStyle(.white)
+                    if browseId.hasPrefix("UC") {
+                        let following = releases.isFollowed(browseId)
+                        Button {
+                            releases.toggleFollow(channelId: browseId, name: page?.name.isEmpty == false ? page!.name : fallbackName, thumbnail: page?.thumbnail)
+                        } label: {
+                            Text(following ? "Seguindo" : "Seguir").font(Theme.poppins(14, .medium))
+                                .foregroundStyle(following ? .black : .white)
+                                .padding(.horizontal, 18).padding(.vertical, 6)
+                                .background(following ? Color.white : Color.clear, in: Capsule())
+                                .overlay(Capsule().stroke(Color.white, lineWidth: 1))
+                        }
+                    }
                     if let songs = page?.songs, !songs.isEmpty {
                         HStack(spacing: 14) {
                             Button { player.play(songs) } label: { Label("Tocar", systemImage: "play.fill").frame(maxWidth: .infinity) }

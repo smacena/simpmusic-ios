@@ -47,6 +47,11 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>
+		<string>fetch</string>
+	</array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>org.simpmusic.personal.native.releases</string>
 	</array>
 	<key>UIFileSharingEnabled</key>
 	<true/>

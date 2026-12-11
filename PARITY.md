@@ -18,7 +18,7 @@ Tirada do código (telas em `composeApp/.../ui/screen`, opções de `SettingScre
 | Mais álbuns do artista | [x] | [x] |
 | Navegar (BrowseScreen) | [x] | [x] |
 | Podcasts | [x] | [~] aguardando CI |
-| Notificações (lançamentos de artistas seguidos) | [x] | [ ] |
+| Notificações (lançamentos de artistas seguidos) | [x] | [~] aguardando CI |
 | Estatísticas (períodos, relógio, impressão digital, décadas) | [x] | [ ] parcial |
 | Wrapped (10 cartões, compartilhar) | [x] | [ ] parcial |
 | Ouvir Junto | [x] | [ ] |

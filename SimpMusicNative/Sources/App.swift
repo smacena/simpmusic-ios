@@ -6,7 +6,10 @@ struct SimpMusicApp: App {
     @StateObject private var effects = AudioEffects.shared
     @Environment(\.scenePhase) private var phase
 
-    init() { AppLog.installCrashHandler() }
+    init() {
+        AppLog.installCrashHandler()
+        Releases.registerBackgroundTask()
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -15,7 +18,8 @@ struct SimpMusicApp: App {
                 .environmentObject(effects)
                 .preferredColorScheme(.dark)
                 .font(Theme.bodyMedium)
-                .onChange(of: phase) { _, value in if value == .active { Backup.autoBackupIfDue(); SmartDownloads.runIfDue() } }
+                .onChange(of: phase) { _, value in if value == .active { Backup.autoBackupIfDue(); SmartDownloads.runIfDue(); Task { await Releases.shared.runIfDue() } }
+                    if value == .background { Releases.scheduleBackgroundTask() } }
         }
     }
 }

@@ -88,6 +88,10 @@ struct LibraryView: View {
             .pickerStyle(.segmented)
             .listRowSeparator(.hidden)
             .listRowBackground(Theme.background)
+            NavigationLink { FollowedArtistsView() } label: {
+                Label("Artistas seguidos", systemImage: "person.2.fill").font(Theme.poppins(16, .medium)).foregroundStyle(.white)
+            }
+            .listRowBackground(Theme.surface)
             NavigationLink { FavoritePodcastsView() } label: {
                 Label("Podcasts favoritos", systemImage: "mic.fill").font(Theme.poppins(16, .medium)).foregroundStyle(.white)
             }

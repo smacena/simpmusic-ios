@@ -8,6 +8,7 @@ struct SettingsView: View {
     @State private var skipSilence = PlayerEngine.shared.skipSilence
     @State private var sponsorBlock = SponsorBlock.enabled
     @AppStorage("download.liked") private var downloadLiked = false
+    @AppStorage("notify.blog") private var blogNotify = true
     @AppStorage("smart.enabled") private var smartDownloads = false
     @AppStorage("proxy.enabled") private var proxyOn = false
     @AppStorage("proxy.type") private var proxyType = "http"
@@ -265,6 +266,7 @@ struct SettingsView: View {
             }
             Section("Sobre") {
                 NavigationLink("Sobre o app") { AboutView() }
+                Toggle("Avisos de novas postagens do blog", isOn: $blogNotify)
             }
             Section("Opções de desenvolvedor") {
                 NavigationLink { AppLogView() } label: {
