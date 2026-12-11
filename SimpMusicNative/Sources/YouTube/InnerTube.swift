@@ -710,7 +710,11 @@ actor InnerTube {
             let panel = Self.firstDict("playlistPanelRenderer", in: json)
             let tracks = Self.panelTracks(json).filter(\.allowed)
             let token = Self.findString("continuation", in: Self.firstDict("nextRadioContinuationData", in: panel))
-            return PlaylistPage(id: id, title: Self.text(panel?["title"]), authorName: "YouTube Music", authorId: nil, year: year,
+            // getRadio: "<seed song> Radio" (artist radios: "<artist> Radio"); mixes keep their own title.
+            let panelTitle = Self.text(panel?["title"])
+            let seed = id.hasPrefix("RDEM") ? (tracks.first?.artist ?? "") : (tracks.first?.title ?? "")
+            let title = (id.hasPrefix("RDAT") || id.hasPrefix("RDTM")) && !panelTitle.isEmpty ? panelTitle : "\(seed) Rádio"
+            return PlaylistPage(id: id, title: title, authorName: "YouTube Music", authorId: nil, year: year,
                                 description: "Criada automaticamente pelo YouTube Music", thumbnail: tracks.first?.thumbnail,
                                 trackCount: tracks.count, isRadio: true, editable: false, tracks: tracks, continuation: token)
         }
