@@ -57,45 +57,164 @@ struct LyricsView: View {
         }
     }
 
+    /// A line as drawn: the sheet's own lines plus a "• • •" line in every long silence of a
+    /// rich-synced sheet (buildDisplayLines), so the dots are a line like any other.
+    struct DisplayLine: Identifiable {
+        let id: Int
+        let line: LyricLine
+        let isInterlude: Bool
+        let words: [TimedWord]?
+    }
+
+    static let interludeMinGap = 3.0
+    static let interludeDots = 3
+
+    static func displayLines(_ lines: [LyricLine]) -> [DisplayLine] {
+        var out: [DisplayLine] = []
+        func timed(_ line: LyricLine, next: Double?) -> [TimedWord]? {
+            guard let words = line.words, !words.isEmpty else { return nil }
+            return words.enumerated().map { i, w in
+                let end = i + 1 < words.count ? words[i + 1].time : max(w.time + 0.5, next ?? w.time + 1)
+                return TimedWord(text: w.text, start: w.time, end: end)
+            }
+        }
+        let rich = lines.count >= 2 && lines.contains { $0.words?.isEmpty == false }
+        for (i, line) in lines.enumerated() {
+            let next = i + 1 < lines.count ? lines[i + 1].time : nil
+            let words = timed(line, next: next)
+            out.append(DisplayLine(id: out.count, line: line, isInterlude: false, words: words))
+            guard rich, let next, let last = line.words?.last?.time else { continue }
+            let dotsStart = last + interludeMinGap
+            guard next > dotsStart else { continue }
+            let step = (next - dotsStart) / Double(interludeDots)
+            let dots = (0 ..< interludeDots).map { d in
+                TimedWord(text: "\u{2022}", start: dotsStart + step * Double(d), end: d + 1 < interludeDots ? dotsStart + step * Double(d + 1) : next)
+            }
+            out.append(DisplayLine(id: out.count, line: LyricLine(id: -out.count - 1, time: dotsStart, text: "\u{2022}\u{2022}\u{2022}"),
+                                   isInterlude: true, words: dots))
+        }
+        return out
+    }
+
+    @State private var anchor: (position: Double, date: Date) = (0, .now)
+
+    /// Puts the sung line's top one text row plus one gap below the top of the list (exposedRowPx),
+    /// for a one-row line.
+    private func anchorPoint(_ height: CGFloat) -> UnitPoint {
+        let exposed = AppleLyrics.lineHeight + AppleLyrics.gap
+        let item = AppleLyrics.lineHeight + AppleLyrics.gap * 2
+        return UnitPoint(x: 0, y: max(0, min(1, exposed / max(1, height - item))))
+    }
+    @State private var pressedLine: Int?
+    @State private var dragging = false
+
+    /// The playhead between the player's quarter-second updates.
+    private func clock(_ date: Date) -> Double {
+        let elapsed = player.isPlaying ? date.timeIntervalSince(anchor.date) : 0
+        return anchor.position + min(elapsed, 1) - Double(LyricsStore.offsetMs) / 1000
+    }
+
     @ViewBuilder
     private var content: some View {
         if let lines = lyrics.lines, !lines.isEmpty {
-            let current = lyrics.currentIndex(at: player.position) ?? -1
-            ScrollViewReader { proxy in
-                ScrollView(showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 22) {
-                        Color.clear.frame(height: 120)
-                        ForEach(lines) { line in
-                            VStack(alignment: .leading, spacing: 4) {
-                                lineText(line, isCurrent: line.id == current)
-                                    .font(Theme.poppins(line.id == current ? 28 : 24, .bold))
-                                if let reading = Romanizer.reading(for: line.text) {
-                                    Text(reading).font(Theme.poppins(line.id == current ? 18 : 16, .medium)).opacity(0.75)
-                                }
-                                if let translated = lyrics.translated(line) {
-                                    Text(translated).font(Theme.poppins(line.id == current ? 18 : 16)).foregroundStyle(Theme.seed).opacity(0.9)
-                                }
-                            }
-                                .foregroundStyle(.white.opacity(line.id == current ? 1 : (lyrics.isSynced ? 0.35 : 0.85)))
-                                .blur(radius: appleStyle && lyrics.isSynced && current >= 0 ? min(4.5, Double(abs(line.id - current)) * 1.1) : 0)
-                                .scaleEffect(appleStyle && line.id == current ? 1.03 : 1, anchor: .leading)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .id(line.id)
-                                .onTapGesture { if line.time >= 0 { player.seek(to: line.time) } }
-                                .animation(.easeInOut(duration: 0.3), value: current)
-                        }
-                        Color.clear.frame(height: 300)
-                    }
-                    .padding(.horizontal, 24)
-                }
-                .onChange(of: current) { _, value in withAnimation(.easeInOut(duration: 0.4)) { proxy.scrollTo(value, anchor: .center) } }
-                .onAppear { if current >= 0 { proxy.scrollTo(current, anchor: .center) } }
+            let display = Self.displayLines(lines)
+            let synced = lyrics.isSynced && Set(lines.map(\.time)).count > 1
+            let heard = player.position - Double(LyricsStore.offsetMs) / 1000
+            let current = synced && heard > 0 ? (display.lastIndex { $0.line.time <= heard } ?? -1) : -1
+            if appleStyle {
+                appleList(display, current: current, synced: synced)
+            } else {
+                classicList(display, current: current)
             }
         } else if lyrics.lines == nil {
             Spacer(); ProgressView().tint(.white); Spacer()
         } else {
             Spacer(); Text("Letra não encontrada").font(Theme.bodyMedium).foregroundStyle(.white.opacity(0.7)); Spacer()
         }
+    }
+
+    private func classicList(_ display: [DisplayLine], current: Int) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 22) {
+                    Color.clear.frame(height: 120)
+                    ForEach(display) { item in
+                        let line = item.line
+                        VStack(alignment: .leading, spacing: 4) {
+                            lineText(line, isCurrent: item.id == current)
+                                .font(Theme.poppins(item.id == current ? 28 : 24, .bold))
+                            if !item.isInterlude, let reading = Romanizer.reading(for: line.text) {
+                                Text(reading).font(Theme.poppins(item.id == current ? 18 : 16, .medium)).opacity(0.75)
+                            }
+                            if !item.isInterlude, let translated = lyrics.translated(line) {
+                                Text(translated).font(Theme.poppins(item.id == current ? 18 : 16)).foregroundStyle(Theme.seed).opacity(0.9)
+                            }
+                        }
+                        .foregroundStyle(.white.opacity(item.id == current ? 1 : (lyrics.isSynced ? 0.35 : 0.85)))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .id(item.id)
+                        .onTapGesture { if line.time >= 0 { player.seek(to: line.time) } }
+                        .animation(.easeInOut(duration: 0.3), value: current)
+                    }
+                    Color.clear.frame(height: 300)
+                }
+                .padding(.horizontal, 24)
+            }
+            .onChange(of: current) { _, value in withAnimation(.easeInOut(duration: 0.4)) { proxy.scrollTo(value, anchor: .center) } }
+            .onAppear { if current >= 0 { proxy.scrollTo(current, anchor: .center) } }
+        }
+    }
+
+    /// The Apple Music style: one size for every line, depth of field around the sung line (blur
+    /// off while the user drags the list), word-by-word glow on rich sync, the sung line anchored
+    /// one row below the top with a spring, and a 72% tail so the last line can reach that spot.
+    private func appleList(_ display: [DisplayLine], current: Int, synced: Bool) -> some View {
+        GeometryReader { geo in
+            ScrollViewReader { proxy in
+                ScrollView(showsIndicators: false) {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        Color.clear.frame(height: AppleLyrics.lineHeight + AppleLyrics.gap).id(-1)
+                        ForEach(display) { item in
+                            let isCurrent = !synced || item.id == current
+                            AppleLyricsLineItem(isCurrent: isCurrent,
+                                                romanized: item.isInterlude ? nil : Romanizer.reading(for: item.line.text),
+                                                translated: item.isInterlude ? nil : lyrics.translated(item.line)) {
+                                if let words = item.words {
+                                    AppleRichLine(words: words, isCurrent: item.id == current, clock: clock, playing: player.isPlaying)
+                                } else {
+                                    Text(item.line.text.isEmpty ? "\u{266A}" : item.line.text).font(AppleLyrics.font)
+                                        .lineSpacing(AppleLyrics.lineHeight - AppleLyrics.fontSize * 1.2 + AppleLyrics.wrappedLineSpacing)
+                                        .foregroundStyle(isCurrent ? Color.white : AppleLyrics.inactiveLine)
+                                }
+                            }
+                            .padding(.horizontal, AppleLyrics.paddingX)
+                            .background(pressedLine == item.id ? AppleLyrics.pressedBackground : .clear,
+                                        in: RoundedRectangle(cornerRadius: AppleLyrics.cornerRadius))
+                            .modifier(AppleLyricFocus(distanceFromCurrent: current < 0 ? 0 : item.id - current,
+                                                      blurEnabled: !dragging && synced, hasActiveLine: current >= 0,
+                                                      allLinesCurrent: !synced))
+                            .id(item.id)
+                            .contentShape(Rectangle())
+                            .onTapGesture { if synced, item.line.time >= 0 { player.seek(to: item.line.time) } }
+                            .onLongPressGesture(minimumDuration: 30, maximumDistance: 10, pressing: { pressedLine = $0 ? item.id : nil }, perform: {})
+                        }
+                        Color.clear.frame(height: geo.size.height * 0.72)
+                    }
+                    .padding(.horizontal, 4)
+                }
+                .simultaneousGesture(DragGesture(minimumDistance: 8)
+                    .onChanged { _ in dragging = true }
+                    .onEnded { _ in dragging = false })
+                .onChange(of: current) { _, value in
+                    guard value >= 0 else { return }
+                    // The previous line's one row stays on screen above the sung one.
+                    withAnimation(.spring(response: 0.6, dampingFraction: 0.85)) { proxy.scrollTo(value, anchor: anchorPoint(geo.size.height)) }
+                }
+                .onAppear { if current >= 0 { proxy.scrollTo(current, anchor: anchorPoint(geo.size.height)) } }
+            }
+        }
+        .onAppear { anchor = (player.position, .now) }
+        .onChange(of: player.position) { _, value in anchor = (value, .now) }
     }
 }
 

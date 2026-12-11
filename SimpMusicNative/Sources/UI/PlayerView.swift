@@ -61,6 +61,9 @@ struct PlayerView: View {
             }
         }
         .onAppear {
+            if ProcessInfo.processInfo.arguments.contains("-ui-lyrics") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { showLyrics = true }
+            }
             if ProcessInfo.processInfo.arguments.contains("-ui-comments") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1) { openComments() }
             }
