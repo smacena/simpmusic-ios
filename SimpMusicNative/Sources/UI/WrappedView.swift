@@ -1085,10 +1085,12 @@ private struct WrappedNotEnoughData: View {
             Spacer()
             VStack(alignment: .leading, spacing: 0) {
                 Text("Ainda não há o suficiente do ano").font(WT.titleLarge()).foregroundStyle(WT.title)
+                    .fixedSize(horizontal: false, vertical: true)
                 gap(12)
                 (Text("O Wrapped precisa de cerca de um mês de escuta antes de dizer algo verdadeiro. Até agora você tem ")
                     + Text(days).foregroundStyle(scheme.onSurface) + Text("."))
                     .font(WT.bodyMedium).foregroundStyle(WT.body)
+                    .fixedSize(horizontal: false, vertical: true)
                 gap(28)
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {

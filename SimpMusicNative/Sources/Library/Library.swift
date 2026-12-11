@@ -266,7 +266,9 @@ final class Library: ObservableObject {
 
     /// Screenshot runs: a fixed listening history over the last 10 days (stats screen).
     func demoPlays(days: Int = 10) {
-        guard plays.isEmpty else { return }
+        // A longer sample (Wrapped shots) replaces a shorter one left by an earlier launch.
+        let haveDays = Set(plays.map { Calendar.current.startOfDay(for: $0.date) }).count
+        guard plays.isEmpty || haveDays < days else { return }
         let ids = ["lYBUbBu4W08", "kJQP7kiw5Fk", "JGwWNGJdvx8", "fJ9rUzIMcZQ", "hT_nvWreIhg"]
         let now = Date()
         var out: [PlayEvent] = []
