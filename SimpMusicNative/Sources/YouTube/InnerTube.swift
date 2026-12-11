@@ -606,6 +606,80 @@ actor InnerTube {
         return nil
     }
 
+    // MARK: Podcasts (PodcastRepositoryImpl.getPodcastData)
+
+    struct PodcastEpisode: Identifiable, Hashable {
+        let id: String // videoId
+        let title: String
+        let description: String
+        let thumbnail: URL?
+        let createdDay: String
+        let duration: String
+    }
+
+    struct PodcastPage {
+        let browseId: String
+        let title: String
+        let authorName: String
+        let authorId: String?
+        let authorThumbnail: URL?
+        let thumbnail: URL?
+        let description: String?
+        let episodes: [PodcastEpisode]
+
+        func track(_ e: PodcastEpisode) -> Track {
+            Track(id: e.id, title: e.title, artist: authorName, thumbnail: e.thumbnail, durationText: e.duration.isEmpty ? nil : e.duration)
+        }
+        var tracks: [Track] { episodes.map(track) }
+    }
+
+    /// The show's header (title, author strapline with its avatar, description, cover from the
+    /// page background) and every episode, following the shelf's continuations to the end.
+    func podcastPage(_ browseId: String) async throws -> PodcastPage {
+        let json = try await post("browse", client: Self.webRemix, body: ["browseId": browseId])
+        let two = (json["contents"] as? [String: Any])?["twoColumnBrowseResultsRenderer"] as? [String: Any]
+        let tab = ((two?["tabs"] as? [[String: Any]])?.first?["tabRenderer"] as? [String: Any])?["content"] as? [String: Any]
+        let header = (((tab?["sectionListRenderer"] as? [String: Any])?["contents"] as? [[String: Any]])?.first)?["musicResponsiveHeaderRenderer"] as? [String: Any]
+        let strap = ((header?["straplineTextOne"] as? [String: Any])?["runs"] as? [[String: Any]])?.first
+        guard let strap else { throw InnerTubeError.badResponse }
+        let authorId = ((strap["navigationEndpoint"] as? [String: Any])?["browseEndpoint"] as? [String: Any])?["browseId"] as? String
+        let authorThumb = (Self.thumbs(header?["straplineThumbnail"]).last?["url"] as? String).flatMap(URL.init(string:))
+        let bg = json["background"]
+        let cover = (Self.thumbs(bg).last?["url"] as? String).flatMap(URL.init(string:))
+        let descRuns = (((header?["description"] as? [String: Any])?["musicDescriptionShelfRenderer"] as? [String: Any])?["description"] as? [String: Any])?["runs"] as? [[String: Any]]
+        let description = descRuns.map { $0.compactMap { $0["text"] as? String }.joined() }
+        let shelf = (((two?["secondaryContents"] as? [String: Any])?["sectionListRenderer"] as? [String: Any])?["contents"] as? [[String: Any]])?.first?["musicShelfRenderer"] as? [String: Any]
+        var episodes = Self.parseEpisodes(shelf?["contents"])
+        var token = Self.nextContinuation(shelf)
+        var pages = 0
+        while let t = token, pages < 50 {
+            pages += 1
+            guard let more = try? await post("browse", client: Self.webRemix, body: ["continuation": t]) else { break }
+            let cont = (more["continuationContents"] as? [String: Any])?["musicShelfContinuation"] as? [String: Any]
+            episodes += Self.parseEpisodes(cont?["contents"])
+            token = Self.nextContinuation(cont)
+        }
+        return PodcastPage(browseId: browseId, title: Self.text(header?["title"]), authorName: strap["text"] as? String ?? "",
+                           authorId: authorId, authorThumbnail: authorThumb, thumbnail: cover, description: description, episodes: episodes)
+    }
+
+    private static func nextContinuation(_ shelf: [String: Any]?) -> String? {
+        (((shelf?["continuations"] as? [[String: Any]])?.first)?["nextContinuationData"] as? [String: Any])?["continuation"] as? String
+    }
+
+    private static func parseEpisodes(_ node: Any?) -> [PodcastEpisode] {
+        ((node as? [[String: Any]]) ?? []).compactMap { content in
+            guard let r = content["musicMultiRowListItemRenderer"] as? [String: Any] else { return nil }
+            let id = ((r["onTap"] as? [String: Any])?["watchEndpoint"] as? [String: Any])?["videoId"] as? String ?? ""
+            let thumb = (thumbs(r["thumbnail"]).last?["url"] as? String).flatMap(URL.init(string:))
+            let created = (((r["subtitle"] as? [String: Any])?["runs"] as? [[String: Any]])?.first?["text"] as? String) ?? ""
+            let progress = (r["playbackProgress"] as? [String: Any])?["musicPlaybackProgressRenderer"] as? [String: Any]
+            let duration = (((progress?["durationText"] as? [String: Any])?["runs"] as? [[String: Any]])?.last?["text"] as? String) ?? ""
+            let desc = (((r["description"] as? [String: Any])?["runs"] as? [[String: Any]]) ?? []).compactMap { $0["text"] as? String }.joined()
+            return PodcastEpisode(id: id, title: text(r["title"]), description: desc, thumbnail: thumb, createdDay: created, duration: duration)
+        }
+    }
+
     // MARK: Search for albums, artists, playlists
 
     enum CollectionKind: String, CaseIterable {

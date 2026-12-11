@@ -59,7 +59,7 @@ struct ArtistView: View {
                                             .buttonStyle(.plain)
                                     case let .collection(c):
                                         NavigationLink {
-                                            if c.browseId.hasPrefix("UC") { ArtistView(browseId: c.browseId, fallbackName: c.title) } else { CollectionView(collection: c) }
+                                            CollectionDestination(collection: c)
                                         } label: { Tile(url: c.thumbnail, title: c.title, subtitle: c.subtitle) }
                                             .buttonStyle(.plain)
                                     }
@@ -96,7 +96,7 @@ struct MoreAlbumsView: View {
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 10)], spacing: 10) {
                         ForEach(items, id: \.browseId) { c in
-                            NavigationLink { CollectionView(collection: c) } label: { Tile(url: c.thumbnail, title: c.title, subtitle: c.subtitle) }
+                            NavigationLink { CollectionDestination(collection: c) } label: { Tile(url: c.thumbnail, title: c.title, subtitle: c.subtitle) }
                                 .buttonStyle(.plain)
                         }
                     }

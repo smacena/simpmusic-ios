@@ -11,6 +11,16 @@ final class Library: ObservableObject {
     @Published private(set) var downloaded: [Track] = []
     @Published private(set) var playlists: [LocalPlaylist] = []
     @Published private(set) var plays: [PlayEvent] = []
+    @Published private(set) var podcasts: [SavedPodcast] = []
+
+    /// A podcast show the user hearted (PodcastsEntity.isFavorite): Library → Podcasts favoritos.
+    struct SavedPodcast: Identifiable, Codable, Hashable {
+        var id: String { browseId }
+        let browseId: String
+        let title: String
+        let author: String
+        let thumbnail: URL?
+    }
 
     /// One listen: what, when, and for how long (only listens of 10 s or more are kept).
     struct PlayEvent: Codable, Hashable {
@@ -54,6 +64,14 @@ final class Library: ObservableObject {
         downloaded = load("downloaded") ?? []
         playlists = load("playlists") ?? []
         plays = load("plays") ?? []
+        podcasts = load("podcasts") ?? []
+    }
+
+    func isFavoritePodcast(_ browseId: String) -> Bool { podcasts.contains { $0.browseId == browseId } }
+
+    func toggleFavoritePodcast(_ podcast: SavedPodcast) {
+        if let i = podcasts.firstIndex(where: { $0.browseId == podcast.browseId }) { podcasts.remove(at: i) } else { podcasts.insert(podcast, at: 0) }
+        save(podcasts, "podcasts")
     }
 
     // MARK: Own playlists

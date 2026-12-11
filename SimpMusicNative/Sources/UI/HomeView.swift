@@ -132,7 +132,7 @@ struct ShelfView: View {
                                 .buttonStyle(.plain)
                         case let .collection(c):
                             NavigationLink {
-                                if c.browseId.hasPrefix("UC") { ArtistView(browseId: c.browseId, fallbackName: c.title) } else { CollectionView(collection: c) }
+                                CollectionDestination(collection: c)
                             } label: { Tile(url: c.thumbnail, title: c.title, subtitle: c.subtitle) }
                                 .buttonStyle(.plain)
                         }

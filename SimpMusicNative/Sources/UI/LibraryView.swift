@@ -37,7 +37,7 @@ struct LibraryView: View {
                         .buttonStyle(.plain)
                     }
                     ForEach(accountPlaylists ?? [], id: \.browseId) { c in
-                        NavigationLink { CollectionView(collection: c) } label: {
+                        NavigationLink { CollectionDestination(collection: c) } label: {
                             VStack(alignment: .leading, spacing: 6) {
                                 AsyncImage(url: c.thumbnail) { $0.resizable().scaledToFill() } placeholder: { Theme.surfaceHigh }
                                     .frame(width: 120, height: 120).clipShape(RoundedRectangle(cornerRadius: 10))
@@ -88,6 +88,10 @@ struct LibraryView: View {
             .pickerStyle(.segmented)
             .listRowSeparator(.hidden)
             .listRowBackground(Theme.background)
+            NavigationLink { FavoritePodcastsView() } label: {
+                Label("Podcasts favoritos", systemImage: "mic.fill").font(Theme.poppins(16, .medium)).foregroundStyle(.white)
+            }
+            .listRowBackground(Theme.surface)
             NavigationLink { StatsView() } label: {
                 Label("Estatísticas de escuta", systemImage: "chart.bar.fill").font(Theme.poppins(16, .medium)).foregroundStyle(.white)
             }

@@ -17,7 +17,7 @@ Tirada do código (telas em `composeApp/.../ui/screen`, opções de `SettingScre
 | Álbum / Playlist / Artista (cabeçalho imersivo) | [x] | [ ] parcial |
 | Mais álbuns do artista | [x] | [x] |
 | Navegar (BrowseScreen) | [x] | [x] |
-| Podcasts | [x] | [ ] |
+| Podcasts | [x] | [~] aguardando CI |
 | Notificações (lançamentos de artistas seguidos) | [x] | [ ] |
 | Estatísticas (períodos, relógio, impressão digital, décadas) | [x] | [ ] parcial |
 | Wrapped (10 cartões, compartilhar) | [x] | [ ] parcial |

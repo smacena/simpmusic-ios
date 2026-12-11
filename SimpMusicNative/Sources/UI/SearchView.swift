@@ -34,7 +34,7 @@ struct SearchView: View {
             } else {
                 ForEach(collections, id: \.browseId) { collection in
                     NavigationLink {
-                        if scope == 2 { ArtistView(browseId: collection.browseId, fallbackName: collection.title) } else { CollectionView(collection: collection) }
+                        if scope == 2 { ArtistView(browseId: collection.browseId, fallbackName: collection.title) } else { CollectionDestination(collection: collection) }
                     } label: {
                         HStack(spacing: 12) {
                             AsyncImage(url: collection.thumbnail) { image in image.resizable().scaledToFill() } placeholder: { Color.gray.opacity(0.3) }
