@@ -27,6 +27,16 @@ jobs:
       - uses: actions/checkout@v4
       - name: Xcode version
         run: xcodebuild -version
+      - name: Every @EnvironmentObject type is injected at the app root
+        working-directory: SimpMusicNative
+        run: |
+          # A missing injection crashes the screen that reads it (TrackMenuItems: Library/Downloads).
+          fail=0
+          for t in $(grep -rhoE "@EnvironmentObject[^:]*: *[A-Za-z]+" Sources | sed -E 's/.*: *//' | sort -u); do
+            case $t in PlayerEngine) pat="(player)";; AudioEffects) pat="(effects)";; *) pat="($t.shared)";; esac
+            grep -qF ".environmentObject$pat" Sources/App.swift || { echo "::error::$t is not injected in App.swift"; fail=1; }
+          done
+          exit $fail
       - name: Build SimpMusicNative (simulator, unsigned)
         working-directory: SimpMusicNative
         run: |
@@ -51,6 +61,7 @@ jobs:
           NAME=library shot -ui-tab library
           NAME=search shot -ui-tab search
           for style in classic expressive apple soundcloud; do NAME=player-$style shot -ui-style $style -ui-player; done
+          NAME=local-playlist shot -ui-screen localplaylist
       - uses: actions/upload-artifact@v4
         with:
           name: screenshots

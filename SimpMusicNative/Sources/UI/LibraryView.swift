@@ -29,7 +29,7 @@ struct LibraryView: View {
                     ForEach(library.playlists) { playlist in
                         NavigationLink { LocalPlaylistView(id: playlist.id) } label: {
                             VStack(alignment: .leading, spacing: 6) {
-                                PlaylistCover(tracks: playlist.tracks).frame(width: 120, height: 120)
+                                PlaylistCover(tracks: playlist.tracks, custom: library.coverURL(playlist)).frame(width: 120, height: 120)
                                 Text(playlist.name).font(Theme.poppins(14, .medium)).foregroundStyle(.white).lineLimit(1)
                             }
                             .frame(width: 120)

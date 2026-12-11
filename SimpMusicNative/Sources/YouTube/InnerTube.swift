@@ -963,3 +963,144 @@ actor InnerTube {
 extension Int {
     var nonZero: Int? { self == 0 ? nil : self }
 }
+
+// MARK: YouTube Music playlists of the signed-in account (LocalPlaylistRepositoryImpl sync)
+
+extension InnerTube {
+    /// One row of a YouTube playlist with the `setVideoId` YouTube needs to remove or move it.
+    struct PlaylistRow { let track: Track; let setVideoId: String }
+
+    /// playlist/create (createYouTubePlaylist): returns the new playlist id.
+    func createPlaylist(title: String, videoIds: [String]) async throws -> String {
+        var body: [String: Any] = ["title": title]
+        if !videoIds.isEmpty { body["videoIds"] = videoIds }
+        let json = try await post("playlist/create", client: Self.webRemix, body: body)
+        guard let id = json["playlistId"] as? String, !id.isEmpty else { throw InnerTubeError.badResponse }
+        return id
+    }
+
+    private func editPlaylist(_ playlistId: String, actions: [[String: Any]]) async throws {
+        let id = playlistId.hasPrefix("VL") ? String(playlistId.dropFirst(2)) : playlistId
+        _ = try await post("browse/edit_playlist", client: Self.webRemix, body: ["playlistId": id, "actions": actions])
+    }
+
+    func renamePlaylist(_ playlistId: String, title: String) async throws {
+        try await editPlaylist(playlistId, actions: [["action": "ACTION_SET_PLAYLIST_NAME", "playlistName": title]])
+    }
+
+    func addPlaylistItem(_ playlistId: String, videoId: String) async throws {
+        try await editPlaylist(playlistId, actions: [["action": "ACTION_ADD_VIDEO", "addedVideoId": videoId]])
+    }
+
+    func removePlaylistItem(_ playlistId: String, videoId: String, setVideoId: String) async throws {
+        try await editPlaylist(playlistId, actions: [["action": "ACTION_REMOVE_VIDEO", "removedVideoId": videoId, "setVideoId": setVideoId]])
+    }
+
+    /// setPlaylistCustomThumbnail: reserve a resumable slot (id in the `x-guploader-uploadid`
+    /// header), send the bytes, then attach the returned blob to the playlist.
+    func setPlaylistThumbnail(_ playlistId: String, image: Data) async throws {
+        let endpoint = "https://music.youtube.com/playlist_image_upload/playlist_custom_thumbnail"
+        func request(_ url: URL) -> URLRequest {
+            var r = URLRequest(url: url)
+            r.httpMethod = "POST"
+            r.setValue(Self.webRemix.userAgent, forHTTPHeaderField: "User-Agent")
+            r.setValue("https://music.youtube.com", forHTTPHeaderField: "x-origin")
+            r.setValue("https://music.youtube.com/", forHTTPHeaderField: "Referer")
+            for (k, v) in Account.authHeaders() ?? [:] { r.setValue(v, forHTTPHeaderField: k) }
+            return r
+        }
+        var start = request(URL(string: endpoint)!)
+        start.setValue("start", forHTTPHeaderField: "X-Goog-Upload-Command")
+        start.setValue("resumable", forHTTPHeaderField: "X-Goog-Upload-Protocol")
+        start.setValue("\(image.count)", forHTTPHeaderField: "X-Goog-Upload-Header-Content-Length")
+        let (_, slot) = try await session.data(for: start)
+        guard let uploadId = (slot as? HTTPURLResponse)?.value(forHTTPHeaderField: "x-guploader-uploadid") else { throw InnerTubeError.badResponse }
+        var send = request(URL(string: endpoint + "?upload_id=\(uploadId)&upload_protocol=resumable")!)
+        send.setValue("upload, finalize", forHTTPHeaderField: "X-Goog-Upload-Command")
+        send.setValue("0", forHTTPHeaderField: "X-Goog-Upload-Offset")
+        send.httpBody = image
+        // JSON labelled as HTML: decode by hand.
+        let (data, _) = try await session.data(for: send)
+        guard let blob = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["encryptedBlobId"] as? String else { throw InnerTubeError.badResponse }
+        try await editPlaylist(playlistId, actions: [["action": "ACTION_SET_CUSTOM_THUMBNAIL",
+                                                       "addedCustomThumbnail": ["playlistScottyEncryptedBlobId": blob]]])
+    }
+
+    private static func playlistContinuation(_ json: [String: Any]) -> String? {
+        // onResponseReceivedActions…continuationItems.last, or the shelf's own continuation.
+        var token: String?
+        func walk(_ node: Any) {
+            guard token == nil else { return }
+            if let dict = node as? [String: Any] {
+                if let c = dict["continuationItemRenderer"] as? [String: Any],
+                   let t = findString("token", in: c["continuationEndpoint"]) { token = t; return }
+                if let c = dict["nextContinuationData"] as? [String: Any], let t = c["continuation"] as? String { token = t; return }
+                for v in dict.values { walk(v) }
+            } else if let a = node as? [Any] { for v in a { walk(v) } }
+        }
+        walk(json)
+        return token
+    }
+
+    private static func rowsWithSetVideoId(_ json: Any) -> [PlaylistRow] {
+        var out: [PlaylistRow] = []
+        func walk(_ node: Any) {
+            if let dict = node as? [String: Any] {
+                if let item = dict["musicResponsiveListItemRenderer"] as? [String: Any],
+                   let set = (item["playlistItemData"] as? [String: Any])?["playlistSetVideoId"] as? String,
+                   let track = parseListItems(["x": ["musicResponsiveListItemRenderer": item]]).first {
+                    out.append(PlaylistRow(track: track, setVideoId: set))
+                    return
+                }
+                for v in dict.values { walk(v) }
+            } else if let a = node as? [Any] { for v in a { walk(v) } }
+        }
+        walk(json)
+        return out
+    }
+
+    /// getYouTubePlaylistFullTracksWithSetVideoId: every page, a token seen twice ends the walk.
+    func playlistRows(_ playlistId: String) async throws -> [PlaylistRow] {
+        let vl = playlistId.hasPrefix("VL") ? playlistId : "VL" + playlistId
+        let first = try await post("browse", client: Self.webRemix, body: ["browseId": vl])
+        var rows = Self.rowsWithSetVideoId(first)
+        var seen = Set<String>()
+        var token = Self.playlistContinuation(first)
+        while let t = token, seen.insert(t).inserted {
+            guard let page = try? await post("browse", client: Self.webRemix, body: ["continuation": t]) else { break }
+            rows += Self.rowsWithSetVideoId(page)
+            token = Self.playlistContinuation(page)
+        }
+        return rows
+    }
+
+    /// The "Sugestão" shelf YouTube Music shows under an editable playlist: walk the playlist's
+    /// continuations (params wAEB) until one carries `reloadContinuationData`
+    /// (getSuggestionsTrackForPlaylist). Returns the reload token and the songs.
+    func playlistSuggestions(_ playlistId: String) async throws -> (reload: String, tracks: [Track])? {
+        let vl = playlistId.hasPrefix("VL") ? playlistId : "VL" + playlistId
+        let first = try await post("browse", client: Self.webRemix, body: ["browseId": vl])
+        var token = Self.playlistContinuation(first)
+        var seen = Set<String>()
+        while let t = token, seen.insert(t).inserted {
+            let page = try await post("browse", client: Self.webRemix, body: ["continuation": t, "params": "wAEB"])
+            if let found = Self.suggestionShelf(page) { return found }
+            token = Self.playlistContinuation(page)
+        }
+        return nil
+    }
+
+    /// reloadSuggestionPlaylist: the same shelf, refreshed with its reload token.
+    func reloadSuggestions(_ reload: String) async throws -> (reload: String, tracks: [Track])? {
+        let page = try await post("browse", client: Self.webRemix, body: ["continuation": reload])
+        return Self.suggestionShelf(page)
+    }
+
+    private static func suggestionShelf(_ page: [String: Any]) -> (reload: String, tracks: [Track])? {
+        let cc = page["continuationContents"] as? [String: Any]
+        let shelf = (((cc?["sectionListContinuation"] as? [String: Any])?["contents"] as? [[String: Any]])?.first?["musicShelfRenderer"] as? [String: Any])
+            ?? (cc?["musicShelfContinuation"] as? [String: Any])
+        guard let shelf, let reload = findString("continuation", in: (shelf["continuations"] as? [[String: Any]])?.first?["reloadContinuationData"]) else { return nil }
+        return (reload, parseListItems(shelf["contents"] ?? []))
+    }
+}

@@ -7,6 +7,8 @@ struct RootView: View {
     @EnvironmentObject private var player: PlayerEngine
     @State private var tab: Tab = .home
     @State private var showPlayer = false
+    /// `-ui-screen localplaylist`: a sample playlist opened on its own page (screenshots).
+    @State private var demoPlaylist: UUID?
 
     /// Screenshot runs (GitHub Actions): `-ui-tab library|search`, `-ui-player`, `-ui-style <style>`,
     /// `-ui-demo` (a sample song in the queue so the player has something to show; nothing plays).
@@ -44,9 +46,14 @@ struct RootView: View {
             case "search": tab = .search
             default: break
             }
+            if Self.arg("-ui-screen") == "localplaylist" { demoPlaylist = Library.shared.demoPlaylist() }
             if Self.args.contains("-ui-player") { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { showPlayer = true } }
         }
         .routerSheets(enabled: !showPlayer)
+        .fullScreenCover(isPresented: Binding(get: { demoPlaylist != nil }, set: { if !$0 { demoPlaylist = nil } })) {
+            NavigationStack { LocalPlaylistView(id: demoPlaylist ?? UUID()) }.environmentObject(player)
+                .environmentObject(Library.shared).environmentObject(Downloads.shared)
+        }
         .fullScreenCover(isPresented: $showPlayer) { PlayerView().routerSheets() }
         #if DEBUG
         // Test hook for headless simulator runs: `simctl launch … -debugScreen applog`.

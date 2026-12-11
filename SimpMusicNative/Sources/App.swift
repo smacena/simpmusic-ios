@@ -16,6 +16,9 @@ struct SimpMusicApp: App {
             RootView()
                 .environmentObject(player)
                 .environmentObject(effects)
+                // TrackMenuItems (long press on any song) reads these two: without them the menu crashed.
+                .environmentObject(Library.shared)
+                .environmentObject(Downloads.shared)
                 .preferredColorScheme(.dark)
                 .font(Theme.bodyMedium)
                 .onChange(of: phase) { _, value in if value == .active { Backup.autoBackupIfDue(); SmartDownloads.runIfDue(); Task { await Releases.shared.runIfDue() } }

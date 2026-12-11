@@ -50,7 +50,18 @@ final class Library: ObservableObject {
         var id = UUID()
         var name: String
         var tracks: [Track]
+        /// LocalPlaylistEntity.inLibrary ("Criado em").
+        var createdAt: Date? = nil
+        /// PairSongLocalPlaylist.inPlaylist, per videoId: drives "Mais antigas/recentes primeiro".
+        var addedAt: [String: Date]? = nil
+        /// File name (in the library folder) of a cover the user picked ("Editar miniatura").
+        var coverFile: String? = nil
+        /// The YouTube Music playlist this one is synced with, and each row's setVideoId there.
+        var youtubePlaylistId: String? = nil
+        var setVideoIds: [String: String]? = nil
     }
+
+    func coverURL(_ playlist: LocalPlaylist) -> URL? { playlist.coverFile.map { dir.appendingPathComponent($0) } }
 
     private let dir: URL = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("library", isDirectory: true)
@@ -78,19 +89,39 @@ final class Library: ObservableObject {
 
     @discardableResult
     func createPlaylist(_ name: String) -> LocalPlaylist {
-        let playlist = LocalPlaylist(name: name.isEmpty ? "Nova playlist" : name, tracks: [])
+        let playlist = LocalPlaylist(name: name.isEmpty ? "Nova playlist" : name, tracks: [], createdAt: Date(), addedAt: [:])
         playlists.insert(playlist, at: 0)
         save(playlists, "playlists")
         return playlist
     }
 
+    /// Synced playlists mirror the change on YouTube Music; a failure there is logged and the
+    /// local change stays (the original does the same).
+    private func remote(_ id: UUID, _ work: @escaping (String) async throws -> Void) {
+        guard let yt = playlists.first(where: { $0.id == id })?.youtubePlaylistId, Account.authHeaders() != nil else { return }
+        Task { do { try await work(yt) } catch { AppLog.w("LocalPlaylist", "YouTube sync failed: \(error)") } }
+    }
+
     func renamePlaylist(_ id: UUID, to name: String) {
+        let name = name.trimmingCharacters(in: .whitespaces)
         guard let i = playlists.firstIndex(where: { $0.id == id }), !name.isEmpty else { return }
         playlists[i].name = name
         save(playlists, "playlists")
+        remote(id) { try await InnerTube.shared.renamePlaylist($0, title: name) }
+    }
+
+    func setCover(_ id: UUID, image: Data) {
+        guard let i = playlists.firstIndex(where: { $0.id == id }) else { return }
+        if let old = playlists[i].coverFile { try? FileManager.default.removeItem(at: dir.appendingPathComponent(old)) }
+        let file = "cover-\(id.uuidString)-\(Int(Date().timeIntervalSince1970)).jpg"
+        try? image.write(to: dir.appendingPathComponent(file), options: .atomic)
+        playlists[i].coverFile = file
+        save(playlists, "playlists")
+        remote(id) { try await InnerTube.shared.setPlaylistThumbnail($0, image: image) }
     }
 
     func deletePlaylist(_ id: UUID) {
+        if let file = playlists.first(where: { $0.id == id })?.coverFile { try? FileManager.default.removeItem(at: dir.appendingPathComponent(file)) }
         playlists.removeAll { $0.id == id }
         save(playlists, "playlists")
     }
@@ -98,19 +129,102 @@ final class Library: ObservableObject {
     func add(_ track: Track, to id: UUID) {
         guard let i = playlists.firstIndex(where: { $0.id == id }), !playlists[i].tracks.contains(where: { $0.id == track.id }) else { return }
         playlists[i].tracks.append(track)
+        playlists[i].addedAt = (playlists[i].addedAt ?? [:]).merging([track.id: Date()]) { $1 }
         save(playlists, "playlists")
+        let pid = id
+        remote(id) { yt in
+            try await InnerTube.shared.addPlaylistItem(yt, videoId: track.id)
+            // Learn the new row's setVideoId so it can be removed later.
+            let rows = try await InnerTube.shared.playlistRows(yt)
+            await MainActor.run { self.mergeSetVideoIds(rows, into: pid) }
+        }
     }
 
     func remove(at offsets: IndexSet, from id: UUID) {
         guard let i = playlists.firstIndex(where: { $0.id == id }) else { return }
-        playlists[i].tracks.remove(atOffsets: offsets)
+        remove(Set(offsets.map { playlists[i].tracks[$0].id }), from: id)
+    }
+
+    /// Removes songs; on a synced playlist they also leave the YouTube playlist (deleteItem).
+    func remove(_ videoIds: Set<String>, from id: UUID) {
+        guard let i = playlists.firstIndex(where: { $0.id == id }) else { return }
+        let sets = playlists[i].setVideoIds ?? [:]
+        playlists[i].tracks.removeAll { videoIds.contains($0.id) }
+        for v in videoIds { playlists[i].addedAt?[v] = nil; playlists[i].setVideoIds?[v] = nil }
         save(playlists, "playlists")
+        remote(id) { yt in
+            for v in videoIds {
+                guard let set = sets[v] else { AppLog.w("LocalPlaylist", "No setVideoId for \(v): can't delete from YouTube playlist"); continue }
+                try await InnerTube.shared.removePlaylistItem(yt, videoId: v, setVideoId: set)
+            }
+        }
     }
 
     func move(from source: IndexSet, to destination: Int, in id: UUID) {
         guard let i = playlists.firstIndex(where: { $0.id == id }) else { return }
         playlists[i].tracks.move(fromOffsets: source, toOffset: destination)
         save(playlists, "playlists")
+    }
+
+    /// Screenshot runs: a fixed sample playlist (same songs every run).
+    func demoPlaylist() -> UUID {
+        if let p = playlists.first(where: { $0.name == "Playlist de exemplo" }) { return p.id }
+        let ids = ["lYBUbBu4W08", "kJQP7kiw5Fk", "JGwWNGJdvx8", "fJ9rUzIMcZQ", "hT_nvWreIhg"]
+        let tracks = ids.enumerated().map { i, v in
+            Track(id: v, title: "Música \(i + 1)", artist: "Artista", thumbnail: URL(string: "https://i.ytimg.com/vi/\(v)/hqdefault.jpg"), durationText: "3:3\(i)")
+        }
+        var p = LocalPlaylist(name: "Playlist de exemplo", tracks: tracks, createdAt: Date(timeIntervalSince1970: 1_764_000_000), addedAt: [:])
+        for (i, t) in tracks.enumerated() { p.addedAt?[t.id] = Date(timeIntervalSince1970: 1_764_000_000 + Double(i) * 60) }
+        playlists.insert(p, at: 0)
+        save(playlists, "playlists")
+        return p.id
+    }
+
+    // MARK: Sync with YouTube Music (LocalPlaylistRepositoryImpl)
+
+    func mergeSetVideoIds(_ rows: [InnerTube.PlaylistRow], into id: UUID) {
+        guard let i = playlists.firstIndex(where: { $0.id == id }) else { return }
+        var sets = playlists[i].setVideoIds ?? [:]
+        for r in rows { sets[r.track.id] = r.setVideoId }
+        playlists[i].setVideoIds = sets
+        save(playlists, "playlists")
+    }
+
+    /// syncLocalPlaylistToYouTubePlaylist: creates the YouTube playlist with every song, records
+    /// the row ids, and carries a picked cover over.
+    func syncToYouTube(_ id: UUID) async throws {
+        guard let p = playlists.first(where: { $0.id == id }) else { return }
+        let yt = try await InnerTube.shared.createPlaylist(title: p.name, videoIds: p.tracks.map(\.id))
+        let rows = (try? await InnerTube.shared.playlistRows(yt)) ?? []
+        guard let i = playlists.firstIndex(where: { $0.id == id }) else { return }
+        playlists[i].youtubePlaylistId = yt
+        save(playlists, "playlists")
+        mergeSetVideoIds(rows, into: id)
+        if let url = coverURL(playlists[i]), let data = try? Data(contentsOf: url) {
+            do { try await InnerTube.shared.setPlaylistThumbnail(yt, image: data) } catch { AppLog.w("LocalPlaylist", "cover not carried over: \(error)") }
+        }
+    }
+
+    /// unsyncLocalPlaylist: forgets the link; the YouTube playlist stays.
+    func unsync(_ id: UUID) {
+        guard let i = playlists.firstIndex(where: { $0.id == id }) else { return }
+        playlists[i].youtubePlaylistId = nil
+        playlists[i].setVideoIds = nil
+        save(playlists, "playlists")
+    }
+
+    /// updateListTrackSynced: songs added on YouTube Music join the end of the local list.
+    func pullFromYouTube(_ id: UUID) async throws {
+        guard let yt = playlists.first(where: { $0.id == id })?.youtubePlaylistId else { return }
+        let rows = try await InnerTube.shared.playlistRows(yt)
+        guard let i = playlists.firstIndex(where: { $0.id == id }) else { return }
+        let have = Set(playlists[i].tracks.map(\.id))
+        for r in rows where !have.contains(r.track.id) {
+            playlists[i].tracks.append(r.track)
+            playlists[i].addedAt = (playlists[i].addedAt ?? [:]).merging([r.track.id: Date()]) { $1 }
+        }
+        save(playlists, "playlists")
+        mergeSetVideoIds(rows, into: id)
     }
 
     func isFavorite(_ track: Track) -> Bool { favorites.contains { $0.id == track.id } }
