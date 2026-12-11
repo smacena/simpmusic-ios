@@ -77,6 +77,10 @@ struct RootView: View {
         .sheet(isPresented: .constant(UserDefaults.standard.string(forKey: "debugScreen")?.hasPrefix("playlist:") == true)) {
             NavigationStack { PlaylistView(playlistId: String(UserDefaults.standard.string(forKey: "debugScreen")!.dropFirst(9))) }.environmentObject(PlayerEngine.shared)
         }
+        .sheet(isPresented: .constant(UserDefaults.standard.string(forKey: "debugScreen") == "stats")) {
+            NavigationStack { StatsView().onAppear { Library.shared.demoPlays() } }.environmentObject(PlayerEngine.shared)
+                .environmentObject(Library.shared).environmentObject(Downloads.shared)
+        }
         .sheet(isPresented: .constant(UserDefaults.standard.string(forKey: "debugScreen")?.hasPrefix("mood:") == true)) {
             NavigationStack { MoodView(params: String(UserDefaults.standard.string(forKey: "debugScreen")!.dropFirst(5)), fallbackTitle: "") }.environmentObject(PlayerEngine.shared)
         }

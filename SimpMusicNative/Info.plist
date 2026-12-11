@@ -33,11 +33,14 @@
 	<string>Para ler o código de sincronização de login do SimpMusic no computador.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Para receber o login do SimpMusic do Android ou enviar para o computador na mesma rede.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Para salvar imagens compartilháveis (recibo de escuta, letras) nas suas fotos.</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>poppins_regular.ttf</string>
 		<string>poppins_medium.ttf</string>
 		<string>poppins_bold.ttf</string>
+		<string>space_mono_regular.ttf</string>
 	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>

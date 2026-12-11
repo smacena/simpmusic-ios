@@ -1078,6 +1078,54 @@ actor InnerTube {
         return out
     }
 
+    /// The artist, album and year of one song: the "next" endpoint's byline runs ("Artist • Album •
+    /// 2019", each with its browse endpoint), the same fields SimpMusic stores in SongEntity. When
+    /// the byline carries no year, the album page supplies it (AlbumEntity.year).
+    struct SongMeta: Codable, Hashable {
+        var artistId: String?
+        var artistName: String?
+        var albumId: String?
+        var albumTitle: String?
+        var year: Int?
+    }
+
+    func songMeta(_ videoId: String) async throws -> SongMeta {
+        let json = try await post("next", client: Self.webRemix, body: ["videoId": videoId, "isAudioOnly": true])
+        var meta = SongMeta()
+        var found = false
+        func walk(_ node: Any) {
+            guard !found else { return }
+            if let dict = node as? [String: Any] {
+                if let r = dict["playlistPanelVideoRenderer"] as? [String: Any], r["videoId"] as? String == videoId {
+                    found = true
+                    let runs = ((r["longBylineText"] as? [String: Any])?["runs"] as? [[String: Any]]) ?? []
+                    for run in runs {
+                        let text = (run["text"] as? String ?? "").trimmingCharacters(in: .whitespaces)
+                        let browse = (run["navigationEndpoint"] as? [String: Any])?["browseEndpoint"] as? [String: Any]
+                        let id = browse?["browseId"] as? String
+                        let pageType = Self.findString("pageType", in: browse)
+                        if let id, pageType == "MUSIC_PAGE_TYPE_ARTIST" || id.hasPrefix("UC") {
+                            if meta.artistId == nil { meta.artistId = id; meta.artistName = text }
+                        } else if let id, pageType == "MUSIC_PAGE_TYPE_ALBUM" || id.hasPrefix("MPRE") {
+                            meta.albumId = id; meta.albumTitle = text
+                        } else if text.count == 4, let y = Int(text), y > 1800 {
+                            meta.year = y
+                        }
+                    }
+                    return
+                }
+                for value in dict.values { walk(value) }
+            } else if let array = node as? [Any] {
+                for value in array { walk(value) }
+            }
+        }
+        walk(json)
+        if meta.year == nil, let album = meta.albumId, let page = try? await albumPage(album) {
+            meta.year = Int(page.year.trimmingCharacters(in: .whitespaces))
+        }
+        return meta
+    }
+
     /// The radio queue YouTube Music builds from a song ("next" endpoint, RDAMVM playlist).
     func radio(for videoId: String) async throws -> [Track] {
         let json = try await post("next", client: Self.webRemix, body: [

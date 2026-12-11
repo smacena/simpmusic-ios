@@ -15,6 +15,12 @@ final class Library: ObservableObject {
     @Published private(set) var albums: [SavedAlbum] = []
     /// PlaylistUIEvent.Favorite: YouTube playlists hearted on their page ("Playlists favoritas").
     @Published private(set) var likedPlaylists: [SavedAlbum] = []
+    /// SongEntity's artist/album columns and AlbumEntity.year, per videoId: what the stats need for
+    /// top artists, top albums and the decade chart (filled from YouTube Music after each listen).
+    @Published private(set) var songMeta: [String: InnerTube.SongMeta] = [:]
+    /// ArtistEntity.thumbnails, per channelId (top artists mosaic).
+    @Published private(set) var artistThumbs: [String: URL] = [:]
+    private var metaInFlight = Set<String>()
 
     /// An album the user hearted (AlbumEntity.liked): Library → Álbuns favoritos.
     struct SavedAlbum: Identifiable, Codable, Hashable {
@@ -54,6 +60,7 @@ final class Library: ObservableObject {
     func recordPlay(_ track: Track, seconds: Double) {
         guard Self.trackingEnabled, seconds >= 10 else { return }
         plays.append(PlayEvent(track: track, date: Date(), seconds: seconds))
+        ensureMeta(track)
         if plays.count > 20000 { plays.removeFirst(plays.count - 20000) }
         save(plays, "plays")
     }
@@ -90,6 +97,36 @@ final class Library: ObservableObject {
         podcasts = load("podcasts") ?? []
         albums = load("albums") ?? []
         likedPlaylists = load("likedPlaylists") ?? []
+        songMeta = load("songmeta") ?? [:]
+        artistThumbs = load("artistthumbs") ?? [:]
+    }
+
+    /// Looks up the artist, album and release year of a played song once (SongEntity + AlbumEntity).
+    func ensureMeta(_ track: Track) {
+        guard songMeta[track.id] == nil, metaInFlight.insert(track.id).inserted else { return }
+        Task {
+            defer { metaInFlight.remove(track.id) }
+            guard let meta = try? await InnerTube.shared.songMeta(track.id) else { return }
+            songMeta[track.id] = meta
+            save(songMeta, "songmeta")
+        }
+    }
+
+    /// Fills metadata for every played song that has none yet (older history), a few at a time.
+    func backfillMeta() {
+        let missing = Array(Set(plays.map(\.track)).filter { songMeta[$0.id] == nil }.prefix(40))
+        missing.forEach(ensureMeta)
+    }
+
+    /// The artist's picture for the top-artists mosaic, fetched once per channel.
+    func ensureArtistThumb(_ channelId: String) {
+        guard artistThumbs[channelId] == nil, metaInFlight.insert(channelId).inserted else { return }
+        Task {
+            defer { metaInFlight.remove(channelId) }
+            guard let page = try? await InnerTube.shared.artist(channelId), let url = page.thumbnail else { return }
+            artistThumbs[channelId] = url
+            save(artistThumbs, "artistthumbs")
+        }
     }
 
     func isFavoritePodcast(_ browseId: String) -> Bool { podcasts.contains { $0.browseId == browseId } }
@@ -225,6 +262,25 @@ final class Library: ObservableObject {
         playlists.insert(p, at: 0)
         save(playlists, "playlists")
         return p.id
+    }
+
+    /// Screenshot runs: a fixed listening history over the last 10 days (stats screen).
+    func demoPlays() {
+        guard plays.isEmpty else { return }
+        let ids = ["lYBUbBu4W08", "kJQP7kiw5Fk", "JGwWNGJdvx8", "fJ9rUzIMcZQ", "hT_nvWreIhg"]
+        let now = Date()
+        var out: [PlayEvent] = []
+        for day in 0..<10 {
+            for k in 0..<(3 + day % 4) {
+                let v = ids[(day + k * k) % ids.count]
+                let t = Track(id: v, title: "Música \(ids.firstIndex(of: v)! + 1)", artist: "Artista \(ids.firstIndex(of: v)! % 3 + 1)",
+                              thumbnail: URL(string: "https://i.ytimg.com/vi/\(v)/hqdefault.jpg"), durationText: "3:30")
+                let date = now.addingTimeInterval(-Double(day) * 86_400 - Double(k) * 3_700 - 3_600)
+                out.append(PlayEvent(track: t, date: date, seconds: 150 + Double(k * 20)))
+            }
+        }
+        plays = out.sorted { $0.date < $1.date }
+        save(plays, "plays")
     }
 
     // MARK: Sync with YouTube Music (LocalPlaylistRepositoryImpl)
