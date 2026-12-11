@@ -13,7 +13,7 @@ Tirada do código (telas em `composeApp/.../ui/screen`, opções de `SettingScre
 | Biblioteca: aba Wrapped + recap mensal | [x] | [x] |
 | Mix para você (MixForYouScreen) | [x] | [x] |
 | Playlists dinâmicas da biblioteca | [x] | [x] (seguidos depende de "seguir artistas") |
-| Playlist local (editar, IA sugerir) | [x] | [ ] parcial |
+| Playlist local (editar, IA sugerir) | [x] | [x] |
 | Álbum / Playlist / Artista (cabeçalho imersivo) | [x] | [ ] parcial |
 | Mais álbuns do artista | [x] | [x] |
 | Navegar (BrowseScreen) | [x] | [x] |
