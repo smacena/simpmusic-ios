@@ -21,7 +21,7 @@ Tirada do código (telas em `composeApp/.../ui/screen`, opções de `SettingScre
 | Podcasts | [x] | [x] |
 | Notificações (lançamentos de artistas seguidos) | [x] | [x] |
 | Estatísticas (períodos, relógio, impressão digital, décadas) | [x] | [x] (top artistas/álbuns e décadas usam álbum/ano/artista buscados no YouTube após cada música; versão retrato) |
-| Wrapped (10 cartões, compartilhar) | [x] | [ ] parcial |
+| Wrapped (10 cartões, compartilhar) | [x] | [x] |
 | Ouvir Junto | [x] | [ ] |
 | Login YouTube / Spotify (Last.fm e Discord: usuário não quer) | [x] | [ ] só YouTube |
 | Créditos / Sobre / Bibliotecas | [x] | [x] |
