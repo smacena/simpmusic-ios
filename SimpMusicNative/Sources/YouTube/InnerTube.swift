@@ -869,6 +869,36 @@ actor InnerTube {
         let thumbnail: URL?
         let songs: [Track]
         let shelves: [Shelf]
+        /// Header extras (ArtistParser): description with link runs as URLs, subscribers, the view
+        /// line of the description shelf, the header's radio / shuffle endpoints, and where the
+        /// top-songs shelf's title leads (the full song list as a playlist).
+        var description: String? = nil
+        var subscribers: String? = nil
+        var views: String? = nil
+        var radio: WatchEndpoint? = nil
+        var shuffle: WatchEndpoint? = nil
+        var songsPlaylistId: String? = nil
+    }
+
+    struct WatchEndpoint: Hashable {
+        let videoId: String?
+        let playlistId: String?
+        let params: String?
+    }
+
+    private static func watchEndpoint(_ button: Any?) -> WatchEndpoint? {
+        guard let w = ((button as? [String: Any])?["buttonRenderer"] as? [String: Any]).flatMap({ ($0["navigationEndpoint"] as? [String: Any])?["watchEndpoint"] as? [String: Any] }) else { return nil }
+        return WatchEndpoint(videoId: w["videoId"] as? String, playlistId: w["playlistId"] as? String, params: w["params"] as? String)
+    }
+
+    /// onRadioClick / onShuffleClick: the queue a header button's watch endpoint starts.
+    func watchQueue(_ e: WatchEndpoint) async throws -> [Track] {
+        var body: [String: Any] = ["isAudioOnly": true]
+        if let v = e.videoId { body["videoId"] = v }
+        if let p = e.playlistId { body["playlistId"] = p }
+        if let p = e.params { body["params"] = p }
+        let json = try await post("next", client: Self.webRemix, body: body)
+        return Self.panelTracks(json).filter(\.allowed)
     }
 
     /// An artist's channel: top songs plus carousels (albums, singles, videos, similar artists).
@@ -881,10 +911,19 @@ actor InnerTube {
         let thumb = (thumbs?.last?["url"] as? String).flatMap(URL.init(string:))
         var songs: [Track] = []
         var shelves: [Shelf] = []
+        var songsPlaylistId: String?
+        var views: String?
         func walk(_ node: Any) {
             if let dict = node as? [String: Any] {
                 if let shelf = dict["musicShelfRenderer"] as? [String: Any] {
                     songs.append(contentsOf: Self.parseListItems(shelf))
+                    if songsPlaylistId == nil, let runs = (shelf["title"] as? [String: Any])?["runs"] as? [[String: Any]] {
+                        songsPlaylistId = Self.findString("browseId", in: runs.first?["navigationEndpoint"])
+                    }
+                    return
+                }
+                if let desc = dict["musicDescriptionShelfRenderer"] as? [String: Any] {
+                    views = (((desc["subheader"] as? [String: Any])?["runs"] as? [[String: Any]])?.first?["text"] as? String) ?? views
                     return
                 }
                 if let carousel = dict["musicCarouselShelfRenderer"] as? [String: Any] {
@@ -897,7 +936,14 @@ actor InnerTube {
             }
         }
         walk(json["contents"] as Any)
-        return ArtistPage(name: name, thumbnail: thumb, songs: songs, shelves: shelves)
+        let descRuns = ((header?["description"] as? [String: Any])?["runs"] as? [[String: Any]]) ?? []
+        let description = descRuns.isEmpty ? nil : descRuns.map { run in
+            ((run["navigationEndpoint"] as? [String: Any])?["urlEndpoint"] as? [String: Any])?["url"] as? String ?? (run["text"] as? String ?? "")
+        }.joined()
+        let subs = ((((header?["subscriptionButton"] as? [String: Any])?["subscribeButtonRenderer"] as? [String: Any])?["longSubscriberCountText"] as? [String: Any])?["runs"] as? [[String: Any]])?.first?["text"] as? String
+        return ArtistPage(name: name, thumbnail: thumb, songs: songs, shelves: shelves, description: description, subscribers: subs, views: views,
+                          radio: Self.watchEndpoint(header?["startRadioButton"]), shuffle: Self.watchEndpoint(header?["playButton"]),
+                          songsPlaylistId: songsPlaylistId)
     }
 
     /// MoreAlbumsScreen's data: every album (or single/EP) of an artist — `MPAD<channel>` with the

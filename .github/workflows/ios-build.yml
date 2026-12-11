@@ -64,6 +64,7 @@ jobs:
           NAME=local-playlist shot -ui-screen localplaylist
           NAME=playlist shot -debugScreen playlist:PL4fGSI1pDJn6puJdseH2Rt9sMvt9E2M4i
           NAME=playlist-radio shot -debugScreen playlist:RDAMVMdQw4w9WgXcQ
+          NAME=artist shot -debugScreen artist:UCIaFw5VBEK8qaW6nRpx_qnw
       - uses: actions/upload-artifact@v4
         with:
           name: screenshots
