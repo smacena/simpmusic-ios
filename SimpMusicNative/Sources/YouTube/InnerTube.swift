@@ -142,7 +142,7 @@ actor InnerTube {
         return ["client": c]
     }
 
-    private func post(_ endpoint: String, client: Client, body: [String: Any]) async throws -> [String: Any] {
+    func post(_ endpoint: String, client: Client, body: [String: Any]) async throws -> [String: Any] {
         await ensureVisitorData()
         guard let url = URL(string: "https://music.youtube.com/youtubei/v1/\(endpoint)?prettyPrint=false") else {
             throw InnerTubeError.badResponse

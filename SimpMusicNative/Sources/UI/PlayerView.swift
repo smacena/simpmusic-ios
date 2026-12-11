@@ -20,6 +20,8 @@ struct PlayerView: View {
     /// Lyrics as subtitles over the video (on by default, as in every SimpMusic style).
     @State private var showSubtitle = true
     @State private var showFullscreen = false
+    /// The comments sheet, with the SoundCloud style's draft (timestamp and emoji) when it opened one.
+    @State private var comments: CommentsRequest?
 
     /// "classic" (SimpMusic), "expressive" (Material 3 Expressive tonal pills) or "apple" (Apple Music).
     @AppStorage("player.style") private var style = "classic"
@@ -28,11 +30,13 @@ struct PlayerView: View {
         Group {
             switch style {
             case "expressive": expressiveLayout
-            case "apple": AppleMusicPlayer(onDismiss: { dismiss() }, menu: AnyView(moreMenuItems), onInfo: { showInfo = true }, onFullscreen: { showFullscreen = true })
+            case "apple": AppleMusicPlayer(onDismiss: { dismiss() }, menu: AnyView(moreMenuItems), onInfo: { showInfo = true }, onFullscreen: { showFullscreen = true },
+                                            onComments: { openComments() })
                 .onAppear { artwork.update(player.current?.artworkLarge) }
             case "soundcloud": SoundCloudPlayer(onDismiss: { dismiss() }, menu: AnyView(moreMenuItems), onInfo: { showInfo = true },
                                                 onLyrics: { showLyrics = true }, onQueue: { showQueue = true }, onAdd: { addTo = player.current },
-                                                onFullscreen: { showFullscreen = true })
+                                                onFullscreen: { showFullscreen = true },
+                                                onComments: { openComments() }, onWriteComment: { openComments(draft: $0) })
                 .onAppear { artwork.update(player.current?.artworkLarge) }
             default: standardLayout
             }
@@ -48,6 +52,17 @@ struct PlayerView: View {
         .onAppear {
             if ProcessInfo.processInfo.arguments.contains("-ui-fullscreen") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1) { showFullscreen = true }
+            }
+        }
+        .sheet(item: $comments) { request in
+            CommentsSheet(videoId: player.current?.id ?? request.videoId, initialDraft: request.draft) { seconds in
+                // The rule the Info card's description follows: only a time inside the track seeks.
+                if seconds > 0, seconds < player.duration { player.seek(to: seconds) }
+            }
+        }
+        .onAppear {
+            if ProcessInfo.processInfo.arguments.contains("-ui-comments") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { openComments() }
             }
         }
         .modifier(PlayerSheets(showQueue: $showQueue, showLyrics: $showLyrics, addTo: $addTo, showInfo: $showInfo, showSleep: $showSleep, sleepActive: player.sleepDeadline != nil || player.sleepAtEndOfTrack, player: player))
@@ -139,12 +154,19 @@ struct PlayerView: View {
                     .init(icon: "text.badge.plus", action: { addTo = player.current }),
                     .init(icon: "list.bullet", action: { showQueue = true }),
                     .init(icon: "quote.bubble", action: { showLyrics = true }),
+                    .init(icon: "bubble.left", action: { openComments() }),
                 ])
                 .padding(.top, 16).padding(.bottom, 10)
             }
             .padding(.horizontal, 20)
         }
         .animation(.easeInOut(duration: 0.8), value: artwork.color)
+    }
+
+    /// Nothing is playing: drop the request rather than open it on whatever plays next.
+    private func openComments(draft: String = "") {
+        guard let id = player.current?.id else { return }
+        comments = CommentsRequest(videoId: id, draft: draft)
     }
 
     private var standardLayout: some View {
@@ -532,4 +554,10 @@ struct PlayerMoreMenu: View {
         if let d = player.sleepDeadline { return "Temporizador: \(max(1, Int(d.timeIntervalSinceNow / 60))) min" }
         return "Temporizador de sono"
     }
+}
+
+struct CommentsRequest: Identifiable {
+    let videoId: String
+    let draft: String
+    var id: String { videoId + "|" + draft }
 }

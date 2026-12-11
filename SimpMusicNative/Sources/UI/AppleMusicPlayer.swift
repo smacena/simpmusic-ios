@@ -17,6 +17,7 @@ struct AppleMusicPlayer: View {
     let menu: AnyView
     let onInfo: () -> Void
     var onFullscreen: () -> Void = {}
+    var onComments: () -> Void = {}
     @State private var showSubtitle = true
 
     var body: some View {
@@ -221,6 +222,8 @@ struct AppleMusicPlayer: View {
                 .frame(width: 64, height: 40)
                 Rectangle().fill(.white.opacity(0.2)).frame(width: 1, height: 20)
                 Button(action: onInfo) { Image(icon: "info.circle").font(.system(size: 19)).opacity(0.85).frame(width: 64, height: 40) }
+                Rectangle().fill(.white.opacity(0.2)).frame(width: 1, height: 20)
+                Button(action: onComments) { Image(icon: "bubble.left").font(.system(size: 19)).opacity(0.85).frame(width: 64, height: 40) }
             }
             .background(.white.opacity(0.12), in: Capsule())
             Spacer()

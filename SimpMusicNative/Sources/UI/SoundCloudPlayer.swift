@@ -20,6 +20,9 @@ struct SoundCloudPlayer: View {
     let onQueue: () -> Void
     let onAdd: () -> Void
     var onFullscreen: () -> Void = {}
+    var onComments: () -> Void = {}
+    /// Opens the comments with a draft: the time at the tap, and the emoji when one was tapped.
+    var onWriteComment: (String) -> Void = { _ in }
     /// Lyrics as subtitles on the video, on by default as in the other styles.
     @State private var showSubtitle = true
 
@@ -96,11 +99,14 @@ struct SoundCloudPlayer: View {
                            duration: player.duration, folded: paused, played: scheme.primary) { player.seek(to: $0 * player.duration) }
                 .frame(height: 96)
                 .padding(.top, 6)
+            commentBox.padding(.horizontal, 16).padding(.top, 12)
             HStack {
                 if let track = player.current {
                     let liked = library.isFavorite(track)
                     iconButton(liked ? "heart.fill" : "heart", tint: liked ? scheme.primary : .white) { library.toggleFavorite(track) }
                 }
+                Spacer()
+                iconButton("bubble.left", tint: .white, action: onComments)
                 Spacer()
                 iconButton("shuffle", tint: player.shuffleOn ? scheme.primary : .white) { player.toggleShuffle() }
                 Spacer()
@@ -116,6 +122,25 @@ struct SoundCloudPlayer: View {
         .foregroundStyle(.white)
         .animation(.easeInOut(duration: 0.25), value: paused)
         .task(id: player.current?.id) { bars = await Self.waveform(for: player.current?.id) }
+    }
+
+    /// CommentBox: no running time on the box itself; the time is captured at the tap and opens the
+    /// draft, with the emoji when one was tapped.
+    private var commentBox: some View {
+        HStack(spacing: 0) {
+            Text("Comentar…").font(Theme.bodyMedium).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            ForEach(["🔥", "👏", "🥹"], id: \.self) { emoji in
+                Text(emoji).font(.system(size: 18)).padding(.horizontal, 8).padding(.vertical, 4)
+                    .contentShape(Circle())
+                    .onTapGesture { onWriteComment("\(soundCloudCommentTimestamp(player.position)) \(emoji)") }
+            }
+        }
+        .padding(.leading, 16).padding(.trailing, 6)
+        .frame(height: 40)
+        .background(.ultraThinMaterial, in: Capsule())
+        .contentShape(Capsule())
+        .onTapGesture { onWriteComment("\(soundCloudCommentTimestamp(player.position)) ") }
     }
 
     private func strip(_ text: String, font: Font, plain: Bool) -> some View {
