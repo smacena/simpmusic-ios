@@ -11,7 +11,7 @@ Tirada do código (telas em `composeApp/.../ui/screen`, opções de `SettingScre
 | Busca (abas, sugestões, histórico) | [x] | [x] |
 | Biblioteca (playlists, curtidas, baixadas, chips) | [x] | [x] |
 | Biblioteca: aba Wrapped + recap mensal | [x] | [x] |
-| Barra inferior: abas Mix (com login) e Estatísticas (com histórico) | [x] | [ ] |
+| Barra inferior: abas Mix (com login) e Estatísticas (com histórico) | [x] | [x] |
 | Mix para você (MixForYouScreen) | [x] | [x] |
 | Playlists dinâmicas da biblioteca | [x] | [x] (seguidos depende de "seguir artistas") |
 | Playlist local (editar, IA sugerir) | [x] | [x] |
@@ -20,7 +20,7 @@ Tirada do código (telas em `composeApp/.../ui/screen`, opções de `SettingScre
 | Navegar (BrowseScreen) | [x] | [x] |
 | Podcasts | [x] | [x] |
 | Notificações (lançamentos de artistas seguidos) | [x] | [x] |
-| Estatísticas (períodos, relógio, impressão digital, décadas) | [x] | [ ] parcial |
+| Estatísticas (períodos, relógio, impressão digital, décadas) | [x] | [x] (top artistas/álbuns e décadas usam álbum/ano/artista buscados no YouTube após cada música; versão retrato) |
 | Wrapped (10 cartões, compartilhar) | [x] | [ ] parcial |
 | Ouvir Junto | [x] | [ ] |
 | Login YouTube / Spotify (Last.fm e Discord: usuário não quer) | [x] | [ ] só YouTube |
