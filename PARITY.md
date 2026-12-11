@@ -14,7 +14,7 @@ Tirada do código (telas em `composeApp/.../ui/screen`, opções de `SettingScre
 | Mix para você (MixForYouScreen) | [x] | [x] |
 | Playlists dinâmicas da biblioteca | [x] | [x] (seguidos depende de "seguir artistas") |
 | Playlist local (editar, IA sugerir) | [x] | [x] |
-| Álbum / Playlist / Artista (cabeçalho imersivo) | [x] | [ ] parcial (Álbum feito; faltam Playlist e Artista) |
+| Álbum / Playlist / Artista (cabeçalho imersivo) | [x] | [x] (vídeo/logo do Apple Music no artista: ver Canvas/capa animada) |
 | Mais álbuns do artista | [x] | [x] |
 | Navegar (BrowseScreen) | [x] | [x] |
 | Podcasts | [x] | [x] |
