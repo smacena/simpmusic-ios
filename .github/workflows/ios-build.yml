@@ -60,6 +60,7 @@ jobs:
           NAME=home shot
           NAME=library shot -ui-tab library
           NAME=search shot -ui-tab search
+          NAME=tab-analytics shot -ui-tab analytics
           for style in classic expressive apple soundcloud; do NAME=player-$style shot -ui-style $style -ui-player; done
           NAME=local-playlist shot -ui-screen localplaylist
           NAME=playlist shot -debugScreen playlist:PL4fGSI1pDJn6puJdseH2Rt9sMvt9E2M4i

@@ -3,7 +3,7 @@ import SwiftUI
 /// SimpMusic's shell: content behind a floating mini player and a floating capsule tab bar
 /// (Início / Biblioteca) with the round search button beside it.
 struct RootView: View {
-    enum Tab { case home, library, search }
+    enum Tab { case home, mix, analytics, library, search }
     @EnvironmentObject private var player: PlayerEngine
     @State private var tab: Tab = .home
     @State private var showPlayer = false
@@ -24,6 +24,8 @@ struct RootView: View {
             Group {
                 switch tab {
                 case .home: NavigationStack { HomeView() }
+                case .mix: NavigationStack { MixForYouView() }
+                case .analytics: NavigationStack { StatsView(showsBack: false) }
                 case .library: NavigationStack { LibraryView() }
                 case .search: NavigationStack { SearchView() }
                 }
@@ -44,6 +46,7 @@ struct RootView: View {
             switch Self.arg("-ui-tab") {
             case "library": tab = .library
             case "search": tab = .search
+            case "analytics": Library.shared.demoPlays(); tab = .analytics
             default: break
             }
             if Self.arg("-ui-screen") == "localplaylist" { demoPlaylist = Library.shared.demoPlaylist() }
@@ -93,12 +96,25 @@ struct RootView: View {
 
 private struct TabBar: View {
     @Binding var tab: RootView.Tab
+    @ObservedObject private var account = Account.shared
+    @AppStorage("history.tracking") private var tracking = true
+
+    /// AppBottomNavigationBar: Home, Mix (only signed in to YouTube), Analytics (only while local
+    /// tracking is on), Library; Search is the round button. A tab that goes away sends its page home.
+    private var tabs: [(RootView.Tab, String, String)] {
+        var out: [(RootView.Tab, String, String)] = [(.home, "house.fill", "Início")]
+        if account.isSignedIn { out.append((.mix, "dot.radiowaves.left.and.right", "Mix")) }
+        if tracking { out.append((.analytics, "chart.xyaxis.line", "Estatísticas")) }
+        out.append((.library, "music.note.list", "Biblioteca"))
+        return out
+    }
+
+    private var itemWidth: CGFloat { tabs.count <= 2 ? 100 : tabs.count == 3 ? 84 : 70 }
 
     var body: some View {
         HStack(spacing: 12) {
             HStack(spacing: 6) {
-                item(.home, "house.fill", "Início")
-                item(.library, "music.note.list", "Biblioteca")
+                ForEach(tabs, id: \.0) { t in item(t.0, t.1, t.2) }
             }
             .padding(6)
             .background(.ultraThinMaterial, in: Capsule())
@@ -111,6 +127,8 @@ private struct TabBar: View {
                     .overlay(Circle().stroke(Color.white.opacity(0.06)))
             }
         }
+        .onChange(of: account.isSignedIn) { signedIn in if !signedIn, tab == .mix { tab = .home } }
+        .onChange(of: tracking) { on in if !on, tab == .analytics { tab = .home } }
     }
 
     private func item(_ value: RootView.Tab, _ icon: String, _ title: String) -> some View {
@@ -120,7 +138,8 @@ private struct TabBar: View {
                 Text(title).font(Theme.poppins(12, .medium))
             }
             .foregroundStyle(tab == value ? Theme.seed : Color.white.opacity(0.85))
-            .frame(width: 100, height: 48)
+            .lineLimit(1).minimumScaleFactor(0.7)
+            .frame(width: itemWidth, height: 48)
             .background(tab == value ? Color.white.opacity(0.08) : .clear, in: Capsule())
         }
     }

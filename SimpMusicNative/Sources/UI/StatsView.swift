@@ -20,6 +20,8 @@ struct StatsView: View {
     @State private var showSelectionActions = false
     @State private var addingSelection = false
     @State private var more: TopKind?
+    /// False when shown as the Estatísticas tab (nothing to go back to).
+    var showsBack = true
 
     enum TopKind: String, Identifiable { case tracks, artists, albums; var id: String { rawValue } }
 
@@ -182,11 +184,11 @@ struct StatsView: View {
 
     private func topButtons(_ m: Model) -> some View {
         HStack(spacing: 8) {
-            Button { dismiss() } label: {
+            if showsBack { Button { dismiss() } label: {
                 Image(icon: "chevron.left").font(.system(size: 18, weight: .semibold)).foregroundStyle(.white)
                     .frame(width: 48, height: 48).background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24))
                     .overlay(RoundedRectangle(cornerRadius: 24).stroke(.white.opacity(0.25), lineWidth: 1))
-            }
+            } }
             Spacer()
             if !m.topTracks.isEmpty {
                 Button { showReceipt = true } label: {
