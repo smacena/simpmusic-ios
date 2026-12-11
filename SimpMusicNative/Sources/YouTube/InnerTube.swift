@@ -666,6 +666,89 @@ actor InnerTube {
                          thumbnail: cover, audioPlaylistId: audio, tracks: tracks, otherVersions: others)
     }
 
+    // MARK: Playlist page (PlaylistViewModel / PlaylistParser)
+
+    /// isRadioPlaylistId: queues YouTube builds (song/artist/mix radios).
+    static func isRadioPlaylistId(_ id: String) -> Bool { ["RDAMVM", "RDEM", "RDAT", "RDTM"].contains { id.hasPrefix($0) } }
+
+    struct PlaylistPage {
+        let id: String
+        let title: String
+        let authorName: String
+        let authorId: String?
+        let year: String
+        let description: String?
+        let thumbnail: URL?
+        let trackCount: Int
+        let isRadio: Bool
+        /// musicEditablePlaylistDetailHeaderRenderer: the signed-in account owns it.
+        let editable: Bool
+        let tracks: [Track]
+        let continuation: String?
+    }
+
+    private static func firstDict(_ key: String, in node: Any?) -> [String: Any]? {
+        if let dict = node as? [String: Any] {
+            if let hit = dict[key] as? [String: Any] { return hit }
+            for v in dict.values { if let hit = firstDict(key, in: v) { return hit } }
+        } else if let a = node as? [Any] {
+            for v in a { if let hit = firstDict(key, in: v) { return hit } }
+        }
+        return nil
+    }
+
+    /// The playlist's header (title, author from the strapline or the facepile, year from the
+    /// subtitle, track count from the second subtitle, description, cover) and its first page of
+    /// tracks. Radio ids load from the "next" endpoint like PlaylistRepository.getRadio.
+    func playlistPage(_ rawId: String) async throws -> PlaylistPage {
+        let id = rawId.hasPrefix("VL") ? String(rawId.dropFirst(2)) : rawId
+        let year = String(Calendar.current.component(.year, from: Date()))
+        if Self.isRadioPlaylistId(id) {
+            var body: [String: Any] = ["playlistId": id, "isAudioOnly": true]
+            if id.hasPrefix("RDAMVM") { body["videoId"] = String(id.dropFirst(6)) }
+            let json = try await post("next", client: Self.webRemix, body: body)
+            let panel = Self.firstDict("playlistPanelRenderer", in: json)
+            let tracks = Self.panelTracks(json).filter(\.allowed)
+            let token = Self.findString("continuation", in: Self.firstDict("nextRadioContinuationData", in: panel))
+            return PlaylistPage(id: id, title: Self.text(panel?["title"]), authorName: "YouTube Music", authorId: nil, year: year,
+                                description: "Criada automaticamente pelo YouTube Music", thumbnail: tracks.first?.thumbnail,
+                                trackCount: tracks.count, isRadio: true, editable: false, tracks: tracks, continuation: token)
+        }
+        let json = try await post("browse", client: Self.webRemix, body: ["browseId": "VL" + id])
+        let two = (json["contents"] as? [String: Any])?["twoColumnBrowseResultsRenderer"] as? [String: Any]
+        let editable = Self.firstDict("musicEditablePlaylistDetailHeaderRenderer", in: two?["tabs"]) != nil
+        let header = Self.firstDict("musicResponsiveHeaderRenderer", in: two?["tabs"]) ?? Self.firstDict("musicResponsiveHeaderRenderer", in: json)
+        let strap = ((header?["straplineTextOne"] as? [String: Any])?["runs"] as? [[String: Any]]) ?? []
+        let face = Self.firstDict("avatarStackViewModel", in: header?["facepile"])
+        let authorId = ((strap.first?["navigationEndpoint"] as? [String: Any])?["browseEndpoint"] as? [String: Any])?["browseId"] as? String
+            ?? Self.findString("browseId", in: face?["rendererContext"])
+        let authorName = (strap.first?["text"] as? String) ?? ((face?["text"] as? [String: Any])?["content"] as? String) ?? "YouTube Music"
+        let second = (((header?["secondSubtitle"] as? [String: Any])?["runs"] as? [[String: Any]]) ?? []).compactMap { $0["text"] as? String }
+        let countText = second.count >= 5 ? second[2] : (second.first ?? "")
+        let count = Int(countText.split(separator: " ").first.map { $0.filter(\.isNumber) } ?? "") ?? 0
+        let subtitleYear = (((header?["subtitle"] as? [String: Any])?["runs"] as? [[String: Any]])?.last?["text"] as? String) ?? year
+        let descRuns = (((header?["description"] as? [String: Any])?["musicDescriptionShelfRenderer"] as? [String: Any])?["description"] as? [String: Any])?["runs"] as? [[String: Any]]
+        let cover = (Self.thumbs((((header?["thumbnail"] as? [String: Any])?["musicThumbnailRenderer"] as? [String: Any])?["thumbnail"])).last?["url"] as? String)
+            .flatMap(URL.init(string:)) ?? Self.firstThumbnail(json)
+        let secondary = two?["secondaryContents"] ?? json
+        let tracks = Self.parseListItems(secondary).filter(\.allowed)
+        return PlaylistPage(id: id, title: Self.text(header?["title"]), authorName: authorName, authorId: authorId, year: subtitleYear,
+                            description: descRuns.map { $0.compactMap { $0["text"] as? String }.joined() }, thumbnail: cover,
+                            trackCount: count, isRadio: false, editable: editable, tracks: tracks,
+                            continuation: Self.playlistContinuation(secondary as? [String: Any] ?? json))
+    }
+
+    /// getContinuationTrack: the next page of a playlist (browse) or of a radio (next).
+    func playlistMore(_ token: String, radio: Bool) async throws -> (tracks: [Track], continuation: String?) {
+        if radio {
+            let json = try await post("next", client: Self.webRemix, body: ["continuation": token, "isAudioOnly": true])
+            return (Self.panelTracks(json).filter(\.allowed), Self.findString("continuation", in: Self.firstDict("nextRadioContinuationData", in: json)))
+        }
+        let json = try await post("browse", client: Self.webRemix, body: ["continuation": token])
+        let next = Self.playlistContinuation(json)
+        return (Self.parseListItems(json).filter(\.allowed), next == token ? nil : next)
+    }
+
     // MARK: Podcasts (PodcastRepositoryImpl.getPodcastData)
 
     struct PodcastEpisode: Identifiable, Hashable {
@@ -915,14 +998,8 @@ actor InnerTube {
 
     // MARK: Radio (what plays after a song)
 
-    /// The radio queue YouTube Music builds from a song ("next" endpoint, RDAMVM playlist).
-    func radio(for videoId: String) async throws -> [Track] {
-        let json = try await post("next", client: Self.webRemix, body: [
-            "videoId": videoId,
-            "playlistId": "RDAMVM\(videoId)",
-            "isAudioOnly": true,
-            "params": "wAEB",
-        ])
+    /// Every playlistPanelVideoRenderer of a "next" response (radio queues), once each.
+    static func panelTracks(_ json: Any) -> [Track] {
         var out: [Track] = []
         var seen = Set<String>()
         func walk(_ node: Any) {
@@ -948,6 +1025,18 @@ actor InnerTube {
             }
         }
         walk(json)
+        return out
+    }
+
+    /// The radio queue YouTube Music builds from a song ("next" endpoint, RDAMVM playlist).
+    func radio(for videoId: String) async throws -> [Track] {
+        let json = try await post("next", client: Self.webRemix, body: [
+            "videoId": videoId,
+            "playlistId": "RDAMVM\(videoId)",
+            "isAudioOnly": true,
+            "params": "wAEB",
+        ])
+        let out = Self.panelTracks(json)
         // Settings: explicit filter, and "rádio só áudio" (videos out, unless that empties the page).
         var result = out.filter(\.allowed)
         if UserDefaults.standard.bool(forKey: "radio.audioOnly") {

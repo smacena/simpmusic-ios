@@ -13,6 +13,8 @@ final class Library: ObservableObject {
     @Published private(set) var plays: [PlayEvent] = []
     @Published private(set) var podcasts: [SavedPodcast] = []
     @Published private(set) var albums: [SavedAlbum] = []
+    /// PlaylistUIEvent.Favorite: YouTube playlists hearted on their page ("Playlists favoritas").
+    @Published private(set) var likedPlaylists: [SavedAlbum] = []
 
     /// An album the user hearted (AlbumEntity.liked): Library → Álbuns favoritos.
     struct SavedAlbum: Identifiable, Codable, Hashable {
@@ -87,6 +89,7 @@ final class Library: ObservableObject {
         plays = load("plays") ?? []
         podcasts = load("podcasts") ?? []
         albums = load("albums") ?? []
+        likedPlaylists = load("likedPlaylists") ?? []
     }
 
     func isFavoritePodcast(_ browseId: String) -> Bool { podcasts.contains { $0.browseId == browseId } }
@@ -101,6 +104,32 @@ final class Library: ObservableObject {
     func toggleLikedAlbum(_ album: SavedAlbum) {
         if let i = albums.firstIndex(where: { $0.browseId == album.browseId }) { albums.remove(at: i) } else { albums.insert(album, at: 0) }
         save(albums, "albums")
+    }
+
+    func isLikedPlaylist(_ id: String) -> Bool { likedPlaylists.contains { $0.browseId == id } }
+
+    func toggleLikedPlaylist(_ playlist: SavedAlbum) {
+        if let i = likedPlaylists.firstIndex(where: { $0.browseId == playlist.browseId }) { likedPlaylists.remove(at: i) } else { likedPlaylists.insert(playlist, at: 0) }
+        save(likedPlaylists, "likedPlaylists")
+    }
+
+    func isSavedLocally(youtubePlaylistId id: String) -> Bool { playlists.contains { $0.youtubePlaylistId == id } }
+
+    /// syncYouTubePlaylistToLocalPlaylist: a local copy linked to the YouTube playlist (its row
+    /// ids recorded, its cover kept), so later edits mirror there.
+    func saveYouTubePlaylist(id: String, title: String, thumbnail: URL?, tracks: [Track]) async {
+        guard !isSavedLocally(youtubePlaylistId: id) else { return }
+        let now = Date()
+        var playlist = LocalPlaylist(name: title.isEmpty ? "Playlist" : title, tracks: tracks, createdAt: now,
+                                     addedAt: Dictionary(tracks.map { ($0.id, now) }, uniquingKeysWith: { a, _ in a }))
+        playlist.youtubePlaylistId = id
+        if let thumbnail, let (data, _) = try? await URLSession.shared.data(from: thumbnail) {
+            let file = "cover-\(playlist.id.uuidString)-\(Int(now.timeIntervalSince1970)).jpg"
+            if (try? data.write(to: dir.appendingPathComponent(file), options: .atomic)) != nil { playlist.coverFile = file }
+        }
+        playlists.insert(playlist, at: 0)
+        save(playlists, "playlists")
+        if let rows = try? await InnerTube.shared.playlistRows(id) { mergeSetVideoIds(rows, into: playlist.id) }
     }
 
     // MARK: Own playlists

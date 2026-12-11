@@ -96,6 +96,10 @@ struct LibraryView: View {
                 Label("Álbuns favoritos", systemImage: "square.stack.fill").font(Theme.poppins(16, .medium)).foregroundStyle(.white)
             }
             .listRowBackground(Theme.surface)
+            NavigationLink { LikedPlaylistsView() } label: {
+                Label("Playlists favoritas", systemImage: "music.note.list").font(Theme.poppins(16, .medium)).foregroundStyle(.white)
+            }
+            .listRowBackground(Theme.surface)
             NavigationLink { FavoritePodcastsView() } label: {
                 Label("Podcasts favoritos", systemImage: "mic.fill").font(Theme.poppins(16, .medium)).foregroundStyle(.white)
             }

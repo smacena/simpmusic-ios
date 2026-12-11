@@ -13,7 +13,7 @@ struct CollectionDestination: View {
         } else if collection.browseId.hasPrefix("MPRE") {
             AlbumView(browseId: collection.browseId, fallback: collection)
         } else {
-            CollectionView(collection: collection)
+            PlaylistView(playlistId: collection.browseId, fallback: collection)
         }
     }
 }
