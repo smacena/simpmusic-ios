@@ -40,7 +40,7 @@ Tirada do código (telas em `composeApp/.../ui/screen`, opções de `SettingScre
 | Comentários do vídeo | [x] | [x] |
 | Letras: fontes, palavra por palavra, tradução, romanização | [x] | [x] |
 | Letras: estilo Apple Music (desfoque, brilho) | [x] | [x] |
-| Letras: votar / enviar / tradução por IA | [x] | [ ] parcial (votar e enviar feitos; falta tradução por IA, junto do item IA) |
+| Letras: votar / enviar / tradução por IA | [x] | [x] |
 | Velocidade e tom | [x] | [x] |
 | Temporizador de sono | [x] | [x] |
 
@@ -75,7 +75,8 @@ Tirada do código (telas em `composeApp/.../ui/screen`, opções de `SettingScre
 | Histórico local + limpar histórico | [x] | [x] |
 | Provedor principal de letra, atraso, idioma da tradução, idioma da legenda | [x] | [x] (legenda: falta) |
 | Ajudar a base de letras (nome, e-mail) | [x] | [x] |
-| IA (provedor, chave, modelo, cabeçalhos, tradução por IA) | [x] | [ ] |
+| IA (provedor, chave, modelo, cabeçalhos, tradução por IA) | [x] | [x] |
+| Leitura do seu gosto por IA (TasteCard / TasteViewModel) — achado na auditoria | [x] | [ ] |
 | Spotify (letras, Canvas) / capa animada | [x] | [ ] |
 | Discord Rich Presence | [—] usuário não quer | [—] usuário não quer |
 | Last.fm scrobble | [—] usuário não quer | [—] usuário não quer |
