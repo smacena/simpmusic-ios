@@ -40,7 +40,7 @@ Tirada do código (telas em `composeApp/.../ui/screen`, opções de `SettingScre
 | Comentários do vídeo | [x] | [x] |
 | Letras: fontes, palavra por palavra, tradução, romanização | [x] | [x] |
 | Letras: estilo Apple Music (desfoque, brilho) | [x] | [x] |
-| Letras: votar / enviar / tradução por IA | [x] | [ ] |
+| Letras: votar / enviar / tradução por IA | [x] | [ ] parcial (votar e enviar feitos; falta tradução por IA, junto do item IA) |
 | Velocidade e tom | [x] | [x] |
 | Temporizador de sono | [x] | [x] |
 
@@ -74,7 +74,7 @@ Tirada do código (telas em `composeApp/.../ui/screen`, opções de `SettingScre
 | Crossfade, duração, DJ, pular em álbum, AutoMix | [x] | [ ] parcial |
 | Histórico local + limpar histórico | [x] | [x] |
 | Provedor principal de letra, atraso, idioma da tradução, idioma da legenda | [x] | [x] (legenda: falta) |
-| Ajudar a base de letras (nome, e-mail) | [x] | [ ] |
+| Ajudar a base de letras (nome, e-mail) | [x] | [x] |
 | IA (provedor, chave, modelo, cabeçalhos, tradução por IA) | [x] | [ ] |
 | Spotify (letras, Canvas) / capa animada | [x] | [ ] |
 | Discord Rich Presence | [—] usuário não quer | [—] usuário não quer |
@@ -85,6 +85,7 @@ Tirada do código (telas em `composeApp/.../ui/screen`, opções de `SettingScre
 | Backup/restauração compatível com Android/desktop | [x] | [ ] |
 | Importar playlists de outros apps | [x] | [ ] |
 | Sobre, versão, atualização, autor, blog, avisos do blog, doação, licenças | [x] parcial | [ ] |
+| Avisos do Início (pedir avaliação 10–50, promoção do blog na 5ª, estrela do kotlin-footguns 6–46) — achado na auditoria | [x] | [ ] |
 | Log do app | [x] | [x] |
 | Sincronizar login | [x] | [x] só YouTube |
 | Sincronizar biblioteca (canal pareado) | [ ] | [ ] |
