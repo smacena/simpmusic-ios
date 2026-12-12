@@ -57,6 +57,13 @@ struct LyricsView: View {
                         Text(source.rawValue).font(Theme.poppins(11, .medium)).padding(.horizontal, 8).padding(.vertical, 4)
                             .background(.white.opacity(0.12), in: Capsule())
                     }
+                    if lyrics.translationIsAI {
+                        // AIBadge: the translation came from the AI.
+                        Text("IA").font(Theme.labelSmall).foregroundStyle(.black).lineLimit(1).minimumScaleFactor(0.5)
+                            .padding(.horizontal, 3).frame(height: 18)
+                            .background(Color(white: 0.83), in: RoundedRectangle(cornerRadius: 2))
+                            .padding(3)
+                    }
                     // Only when the lyrics or the translation come from SimpMusic Lyrics.
                     if lyrics.canVote {
                         Button { showVote = true } label: {

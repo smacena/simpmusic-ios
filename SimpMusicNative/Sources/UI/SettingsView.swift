@@ -57,6 +57,64 @@ struct SettingsView: View {
     @AppStorage("lyrics.contributorEmail") private var contributorEmail = ""
     @State private var editContributor: String?
     @State private var contributorField = ""
+    @AppStorage("ai.provider") private var aiProvider = AIService.Provider.gemini.rawValue
+    @AppStorage("ai.apiKey") private var aiKey = ""
+    @AppStorage("ai.modelId") private var aiModel = ""
+    @AppStorage("ai.baseUrl") private var aiBaseUrl = ""
+    @AppStorage("ai.headers") private var aiHeaders = ""
+    @AppStorage("ai.translate") private var aiTranslate = false
+    @State private var editAI: String?
+    @State private var aiField = ""
+    @State private var aiFieldError: String?
+
+    private func aiRow(_ title: String, _ subtitle: String, key: String) -> some View {
+        Button {
+            aiField = key == "url" ? aiBaseUrl : key == "headers" ? aiHeaders : ""
+            editAI = key
+        } label: {
+            VStack(alignment: .leading) {
+                Text(title).foregroundStyle(Color.primary)
+                Text(subtitle).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var aiTitle: String {
+        switch editAI {
+        case "key": "Sua Chave de API de IA"
+        case "model": "ID de modelo de IA personalizado"
+        case "url": "URL base personalizada"
+        default: "Cabeçalhos personalizados (JSON)"
+        }
+    }
+
+    private var aiMessage: String {
+        switch editAI {
+        case "model": "Insira o exato ID do seu provedor de IA, por favor."
+        case "url": "Insira a URL base de uma API compatível com OpenAI (ex.: \(AIService.defaultCustomBaseUrl))"
+        case "headers": "Insira os cabeçalhos em JSON:\n{\"key1\":\"value1\",\"key2\":\"value2\"}"
+        default: ""
+        }
+    }
+
+    /// The same checks as the original's verifyCodeBlock for each field.
+    private func saveAI() {
+        let value = aiField.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch editAI {
+        case "key":
+            guard !value.isEmpty else { aiFieldError = "Chave de API inválida"; return }
+            aiKey = value
+        case "model":
+            guard !value.isEmpty, !value.contains(" ") else { aiFieldError = "Inválido"; return }
+            aiModel = value
+        case "url":
+            guard value.isEmpty || value.hasPrefix("http") else { aiFieldError = "Formato de URL inválido"; return }
+            aiBaseUrl = value
+        default:
+            guard value.isEmpty || (value.hasPrefix("{") && value.hasSuffix("}")) else { aiFieldError = "Formato JSON inválido"; return }
+            aiHeaders = value
+        }
+    }
 
     var body: some View {
         Form {
@@ -249,6 +307,33 @@ struct SettingsView: View {
                     }
                 }
             }
+            Section("IA") {
+                Picker("Provedor de IA", selection: $aiProvider) {
+                    ForEach(AIService.Provider.allCases) { Text($0.title).tag($0.rawValue) }
+                }
+                aiRow("Sua Chave de API de IA", aiKey.isEmpty ? "N/A" : "XXXXXXXXXX", key: "key")
+                aiRow("ID de modelo de IA personalizado", aiModel.isEmpty ? "Os modelos padrão são \"gemini-2.0-flash\" e \"gpt-4o\"" : aiModel, key: "model")
+                // Only for an OpenAI-compatible server.
+                if aiProvider == AIService.Provider.custom.rawValue {
+                    aiRow("URL base personalizada", aiBaseUrl.isEmpty ? AIService.defaultCustomBaseUrl : aiBaseUrl, key: "url")
+                    aiRow("Cabeçalhos personalizados", aiHeaders.isEmpty ? "Não definido" : "Configurado", key: "headers")
+                }
+                Toggle(isOn: $aiTranslate) {
+                    VStack(alignment: .leading) {
+                        Text("Usar Tradução de Letras com IA")
+                        Text("Traduz as letras com IA quando não há tradução da comunidade").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .disabled(aiKey.isEmpty)
+            }
+            .alert(aiTitle, isPresented: Binding(get: { editAI != nil }, set: { if !$0 { editAI = nil } })) {
+                TextField(aiTitle, text: $aiField).textInputAutocapitalization(.never).autocorrectionDisabled()
+                Button("Cancelar", role: .cancel) {}
+                Button("Definir") { saveAI() }
+            } message: { Text(aiMessage) }
+            .alert("Inválido", isPresented: Binding(get: { aiFieldError != nil }, set: { if !$0 { aiFieldError = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: { Text(aiFieldError ?? "") }
             Section("Equalizador") {
                 Toggle("Ativado", isOn: $effects.eqEnabled)
                 NavigationLink {

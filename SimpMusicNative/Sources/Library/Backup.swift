@@ -16,7 +16,7 @@ enum Backup {
     static let settingKeys = ["eq.enabled", "eq.gains", "eq.preamp", "delay.enabled", "delay.time", "delay.feedback", "delay.mix",
                               "reverb.enabled", "reverb.preset", "reverb.mix", "normalizeVolume", "crossfade.enabled", "crossfade.seconds",
                               "skipSilence", "pitch.semitones", "eightd.enabled", "eightd.direction", "eightd.period",
-                              "player.style", "theme.accent", "lyrics.style", "lyrics.source", "lyrics.offsetMs", "lyrics.translate", "lyrics.translateLang", "lyrics.helpBuild", "lyrics.contributorName", "lyrics.contributorEmail",
+                              "player.style", "theme.accent", "lyrics.style", "lyrics.source", "lyrics.offsetMs", "lyrics.translate", "lyrics.translateLang", "lyrics.helpBuild", "lyrics.contributorName", "lyrics.contributorEmail", "ai.provider", "ai.modelId", "ai.baseUrl", "ai.translate",
                               "quality.audio", "quality.video", "content.country", "content.language", "content.explicit", "video.auto",
                               "radio.audioOnly", "player.saveModes", "history.tracking", "download.liked", "sponsorblock.enabled",
                               "sponsorblock.categories", "backup.auto", "backup.days", "backup.keep"]

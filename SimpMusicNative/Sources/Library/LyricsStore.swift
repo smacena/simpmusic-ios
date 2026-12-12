@@ -10,6 +10,10 @@ final class LyricsStore: ObservableObject {
     @Published private(set) var source: LyricsSource?
     /// Translated lines keyed by their time, when a community translation exists.
     @Published private(set) var translation: [Double: String] = [:]
+    /// Unsynced lines have no time to match by, so their translation goes by line.
+    @Published private(set) var translationById: [Int: String] = [:]
+    /// The translation came from the AI (the AI badge beside the source).
+    @Published private(set) var translationIsAI = false
     /// Voting on what SimpMusic Lyrics served (VoteData): nil when it did not serve it.
     @Published private(set) var lyricsVote: LyricsVote?
     @Published private(set) var translationVote: LyricsVote?
@@ -50,6 +54,8 @@ final class LyricsStore: ObservableObject {
         lines = nil
         source = nil
         translation = [:]
+        translationById = [:]
+        translationIsAI = false
         lyricsVote = nil
         translationVote = nil
         task?.cancel()
@@ -69,19 +75,50 @@ final class LyricsStore: ObservableObject {
                     catch { AppLog.w("SimpMusicLyrics", "Insert lyrics error: \(error.localizedDescription)") }
                 }
             }
-            guard Self.translateEnabled, let language = UserDefaults.standard.string(forKey: "lyrics.translateLang").flatMap({ $0.isEmpty ? nil : $0 }) ?? Locale.current.language.languageCode?.identifier,
-                  let translated = await Lyrics.translation(videoId: track.id, language: language),
-                  self.trackId == track.id else { return }
-            var map: [Double: String] = [:]
-            for line in translated where line.time >= 0 { map[(line.time * 10).rounded() / 10] = line.text }
-            self.translation = map
-            if let meta = SimpMusicLyricsAPI.translationMeta[track.id] { self.translationVote = LyricsVote(id: meta.id, vote: meta.vote) }
+            let language = UserDefaults.standard.string(forKey: "lyrics.translateLang").flatMap({ $0.isEmpty ? nil : $0 })
+                ?? Locale.current.language.languageCode?.identifier ?? "en"
+            if Self.translateEnabled, let translated = await Lyrics.translation(videoId: track.id, language: language) {
+                guard self.trackId == track.id else { return }
+                self.apply(translated)
+                if let meta = SimpMusicLyricsAPI.translationMeta[track.id] { self.translationVote = LyricsVote(id: meta.id, vote: meta.vote) }
+                return
+            }
+            // No community translation: the AI translates, once per song and language (getAITranslationLyrics).
+            guard AIService.useTranslation, !AIService.apiKey.isEmpty, let lines = result?.lines, !lines.isEmpty else { return }
+            if let saved = AIService.saved(videoId: track.id, language: language) {
+                self.apply(saved); self.translationIsAI = true
+                return
+            }
+            do {
+                let translated = try await AIService.translate(lines, to: language)
+                guard self.trackId == track.id else { return }
+                AIService.save(translated, videoId: track.id, language: language)
+                self.apply(translated); self.translationIsAI = true
+                if SimpMusicLyricsAPI.helpBuild {
+                    Task.detached {
+                        do { try await SimpMusicLyricsAPI.insertTranslation(videoId: track.id, lines: translated, language: language) }
+                        catch { AppLog.w("SimpMusicLyrics", "Insert translated lyrics error: \(error.localizedDescription)") }
+                    }
+                }
+            } catch {
+                AppLog.w("AI", "Get AI Translate Lyrics Error: \(error.localizedDescription)")
+            }
         }
+    }
+
+    private func apply(_ translated: [LyricLine]) {
+        var map: [Double: String] = [:]
+        var byId: [Int: String] = [:]
+        for line in translated {
+            if line.time >= 0 { map[(line.time * 10).rounded() / 10] = line.text } else { byId[line.id] = line.text }
+        }
+        translation = map
+        translationById = byId
     }
 
     /// The translation of [line], matched by timestamp (to the tenth of a second).
     func translated(_ line: LyricLine) -> String? {
-        guard line.time >= 0 else { return nil }
+        guard line.time >= 0 else { return translationById[line.id] }
         return translation[(line.time * 10).rounded() / 10]
     }
 
