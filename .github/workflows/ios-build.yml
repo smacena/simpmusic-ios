@@ -65,6 +65,7 @@ jobs:
           for style in classic expressive apple soundcloud; do NAME=player-video-$style shot -ui-style $style -ui-player -ui-video -ui-overlay; done
           NAME=lyrics-apple shot -lyrics.style apple -ui-player -ui-lyrics
           NAME=lyrics-classic shot -lyrics.style classic -ui-player -ui-lyrics
+          NAME=share-lyrics shot -ui-share-lyrics
           NAME=comments shot -ui-style expressive -ui-player -ui-comments
           NAME=comments-soundcloud shot -ui-style soundcloud -ui-player
           NAME=fullscreen-video shot -ui-player -ui-video -ui-fullscreen -ui-overlay

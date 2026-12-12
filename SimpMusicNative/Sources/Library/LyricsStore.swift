@@ -10,6 +10,33 @@ final class LyricsStore: ObservableObject {
     @Published private(set) var source: LyricsSource?
     /// Translated lines keyed by their time, when a community translation exists.
     @Published private(set) var translation: [Double: String] = [:]
+    /// Voting on what SimpMusic Lyrics served (VoteData): nil when it did not serve it.
+    @Published private(set) var lyricsVote: LyricsVote?
+    @Published private(set) var translationVote: LyricsVote?
+    /// A short message, as the Kotlin version's toast.
+    @Published var toast: String?
+    var canVote: Bool { lyricsVote != nil || translationVote != nil }
+
+    func vote(translation: Bool, upvote: Bool) {
+        guard let current = translation ? translationVote : lyricsVote, current.state != .loading else { return }
+        set(translation, current.with(.loading))
+        Task {
+            do {
+                if translation { try await SimpMusicLyricsAPI.voteTranslation(id: current.id, upvote: upvote) }
+                else { try await SimpMusicLyricsAPI.vote(id: current.id, upvote: upvote) }
+                var done = current.with(.success(upvote: upvote))
+                done.vote += upvote ? 1 : -1
+                set(translation, done)
+                toast = "Obrigado por votar nessa letra!"
+            } catch {
+                set(translation, current.with(.error(error.localizedDescription)))
+            }
+        }
+    }
+
+    private func set(_ translation: Bool, _ value: LyricsVote) {
+        if translation { translationVote = value } else { lyricsVote = value }
+    }
 
     static var translateEnabled: Bool {
         get { UserDefaults.standard.bool(forKey: "lyrics.translate") }
@@ -23,18 +50,32 @@ final class LyricsStore: ObservableObject {
         lines = nil
         source = nil
         translation = [:]
+        lyricsVote = nil
+        translationVote = nil
         task?.cancel()
         task = Task {
             let result = await Lyrics.fetch(for: track, duration: duration)
             guard !Task.isCancelled, self.trackId == track.id else { return }
             self.lines = result?.lines ?? []
             self.source = result?.source
+            if result?.source == .simpmusic, let meta = SimpMusicLyricsAPI.lyricsMeta[track.id] {
+                self.lyricsVote = LyricsVote(id: meta.id, vote: meta.vote)
+            }
+            // Lyrics found elsewhere go to SimpMusic Lyrics when the user agreed to help build it.
+            if let result, result.source != .simpmusic, SimpMusicLyricsAPI.helpBuild {
+                let lines = result.lines
+                Task.detached {
+                    do { try await SimpMusicLyricsAPI.insert(track: track, duration: Int(duration), lines: lines) }
+                    catch { AppLog.w("SimpMusicLyrics", "Insert lyrics error: \(error.localizedDescription)") }
+                }
+            }
             guard Self.translateEnabled, let language = UserDefaults.standard.string(forKey: "lyrics.translateLang").flatMap({ $0.isEmpty ? nil : $0 }) ?? Locale.current.language.languageCode?.identifier,
                   let translated = await Lyrics.translation(videoId: track.id, language: language),
                   self.trackId == track.id else { return }
             var map: [Double: String] = [:]
             for line in translated where line.time >= 0 { map[(line.time * 10).rounded() / 10] = line.text }
             self.translation = map
+            if let meta = SimpMusicLyricsAPI.translationMeta[track.id] { self.translationVote = LyricsVote(id: meta.id, vote: meta.vote) }
         }
     }
 
@@ -63,4 +104,13 @@ final class LyricsStore: ObservableObject {
         trackId = nil
         load(for: track, duration: duration)
     }
+}
+
+/// VoteData / VoteState of SharedViewModel.
+struct LyricsVote: Equatable {
+    enum State: Equatable { case idle, loading, success(upvote: Bool), error(String) }
+    let id: String
+    var vote: Int
+    var state: State = .idle
+    func with(_ s: State) -> LyricsVote { var v = self; v.state = s; return v }
 }

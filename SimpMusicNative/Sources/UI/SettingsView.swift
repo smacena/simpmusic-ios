@@ -52,6 +52,11 @@ struct SettingsView: View {
     @AppStorage("theme.accent") private var accent = "seed"
     @AppStorage("quality.video") private var videoQuality = 720
     @AppStorage("lyrics.offsetMs") private var lyricsOffset = 0
+    @AppStorage("lyrics.helpBuild") private var helpBuild = false
+    @AppStorage("lyrics.contributorName") private var contributorName = ""
+    @AppStorage("lyrics.contributorEmail") private var contributorEmail = ""
+    @State private var editContributor: String?
+    @State private var contributorField = ""
 
     var body: some View {
         Form {
@@ -208,6 +213,41 @@ struct SettingsView: View {
                 }
                 Stepper("Atraso: \(lyricsOffset) ms", value: $lyricsOffset, in: -3000 ... 3000, step: 100)
                 Text("Use o atraso se a letra adiantar no fone Bluetooth.").font(.caption).foregroundStyle(.secondary)
+                Toggle(isOn: $helpBuild) {
+                    VStack(alignment: .leading) {
+                        Text("Ajude o SimpMusic Letras a construir o banco de dados de letras")
+                        Text("Envie suas letras salvas para o banco de dados do SimpMusic Letras").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Button { contributorField = ""; editContributor = "name" } label: {
+                    VStack(alignment: .leading) {
+                        Text("Nome do colaborador").foregroundStyle(helpBuild ? Color.primary : .secondary)
+                        Text(contributorName.isEmpty ? "Anônimo" : contributorName).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .disabled(!helpBuild)
+                Button { contributorField = ""; editContributor = "email" } label: {
+                    VStack(alignment: .leading) {
+                        Text("E-mail do colaborador").foregroundStyle(helpBuild ? Color.primary : .secondary)
+                        Text(contributorEmail.isEmpty ? "Anônimo" : contributorEmail).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .disabled(!helpBuild)
+            }
+            .alert(editContributor == "email" ? "E-mail do colaborador" : "Nome do colaborador",
+                   isPresented: Binding(get: { editContributor != nil }, set: { if !$0 { editContributor = nil } })) {
+                TextField(editContributor == "email" ? "E-mail do colaborador" : "Nome do colaborador", text: $contributorField)
+                    .textInputAutocapitalization(editContributor == "email" ? .never : .words)
+                    .keyboardType(editContributor == "email" ? .emailAddress : .default)
+                Button("Cancelar", role: .cancel) {}
+                Button("Definir") {
+                    // An e-mail must carry an "@"; an empty field means anonymous.
+                    if editContributor == "email" {
+                        if contributorField.isEmpty || contributorField.contains("@") { contributorEmail = contributorField }
+                    } else {
+                        contributorName = contributorField
+                    }
+                }
             }
             Section("Equalizador") {
                 Toggle("Ativado", isOn: $effects.eqEnabled)

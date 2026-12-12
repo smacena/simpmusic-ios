@@ -9,12 +9,36 @@ struct LyricsView: View {
     @ObservedObject private var artwork = ArtworkColor.shared
     /// Inside another screen (the Apple Music player's Lyrics tab): no background, no header.
     var embedded = false
+    @State private var showVote = false
 
     var body: some View {
-        if embedded {
-            content.foregroundStyle(.white).onAppear { lyrics.load(for: player.current, duration: player.duration) }
-        } else {
-            fullScreen
+        Group {
+            if embedded {
+                content.foregroundStyle(.white).onAppear { lyrics.load(for: player.current, duration: player.duration) }
+                    // The Apple Music tab's floating vote button.
+                    .overlay(alignment: .bottomTrailing) {
+                        if lyrics.canVote {
+                            Button { showVote = true } label: {
+                                Image("ms.ThumbsUpDown").font(.system(size: 18)).frame(width: 40, height: 40)
+                                    .background(.white.opacity(0.12), in: Circle())
+                            }
+                            .accessibilityLabel("Avalie as letras")
+                            .padding(16)
+                        }
+                    }
+            } else {
+                fullScreen
+            }
+        }
+        .sheet(isPresented: $showVote) { VoteLyricsSheet() }
+        .overlay(alignment: .bottom) {
+            if let message = lyrics.toast {
+                Text(message).font(Theme.bodySmall).foregroundStyle(.white)
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .background(.black.opacity(0.85), in: Capsule())
+                    .padding(.bottom, 40)
+                    .task(id: message) { try? await Task.sleep(for: .seconds(2)); lyrics.toast = nil }
+            }
         }
     }
 
@@ -32,6 +56,13 @@ struct LyricsView: View {
                     if let source = lyrics.source {
                         Text(source.rawValue).font(Theme.poppins(11, .medium)).padding(.horizontal, 8).padding(.vertical, 4)
                             .background(.white.opacity(0.12), in: Capsule())
+                    }
+                    // Only when the lyrics or the translation come from SimpMusic Lyrics.
+                    if lyrics.canVote {
+                        Button { showVote = true } label: {
+                            Image("ms.ThumbsUpDown").font(.system(size: 16)).frame(width: 36, height: 40)
+                        }
+                        .accessibilityLabel("Avalie as letras")
                     }
                     ShareLyricsButton()
                 }
@@ -266,5 +297,53 @@ struct ShareLyricsButton: View {
             renderer.scale = 3
             if let ui = renderer.uiImage { image = Image(uiImage: ui); showShare = true }
         }
+    }
+}
+
+/// VoteLyricsDialog: rate the lyrics and the translation SimpMusic Lyrics served, each with its id,
+/// its vote count, and up/down (a spinner while sending, the chosen thumb after, the error if any).
+struct VoteLyricsSheet: View {
+    @ObservedObject private var lyrics = LyricsStore.shared
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Vote pelas letras").font(Theme.labelSmall).foregroundStyle(.white)
+            if let vote = lyrics.lyricsVote { row("Avalie as letras", vote, translation: false) }
+            if let vote = lyrics.translationVote { row("Avaliar tradução", vote, translation: true) }
+            HStack { Spacer(); Button("Cancelar") { dismiss() }.font(Theme.bodySmall).foregroundStyle(.white) }
+        }
+        .padding(24)
+        .presentationDetents([.height(lyrics.lyricsVote != nil && lyrics.translationVote != nil ? 280 : 200)])
+        .presentationBackground(Color(red: 0x24 / 255, green: 0x24 / 255, blue: 0x24 / 255))
+        .preferredColorScheme(.dark)
+    }
+
+    private func row(_ label: String, _ vote: LyricsVote, translation: Bool) -> some View {
+        HStack {
+            VStack(alignment: .leading) {
+                Text(label).font(Theme.bodySmall)
+                Text("ID: \(vote.id)").font(Theme.bodySmall)
+            }
+            VStack(spacing: 8) {
+                Text("Vote: \(vote.vote)").font(Theme.bodySmall)
+                switch vote.state {
+                case .loading: ProgressView().tint(.white).frame(width: 24, height: 24)
+                case let .success(up): Image(up ? "ms.ThumbUp" : "ms.ThumbDown").font(.system(size: 24)).foregroundStyle(.cyan)
+                case let .error(message): Text(message).font(Theme.bodySmall).foregroundStyle(.red)
+                case .idle:
+                    HStack(spacing: 4) {
+                        Button { lyrics.vote(translation: translation, upvote: true) } label: {
+                            Image("ms.ThumbUp").font(.system(size: 20)).frame(width: 36, height: 36)
+                        }.accessibilityLabel("Aprovar")
+                        Button { lyrics.vote(translation: translation, upvote: false) } label: {
+                            Image("ms.ThumbDown").font(.system(size: 20)).frame(width: 36, height: 36)
+                        }.accessibilityLabel("Desaprovar")
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .foregroundStyle(.white)
     }
 }

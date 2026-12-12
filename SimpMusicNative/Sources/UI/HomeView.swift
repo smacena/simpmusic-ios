@@ -12,6 +12,9 @@ struct HomeView: View {
     @State private var failed = false
     @State private var showSettings = false
     @ObservedObject private var releases = Releases.shared
+    @State private var showShareLyrics = false
+    /// Counted once per launch, as SharedViewModel's openApp() on start.
+    private static var countedLaunch = false
 
     var body: some View {
         ScrollView {
@@ -38,6 +41,24 @@ struct HomeView: View {
         .refreshable { await load() }
         .task { if shelves.isEmpty { await load() } }
         .sheet(isPresented: $showSettings) { NavigationStack { SettingsView() }.preferredColorScheme(.dark) }
+        .sheet(isPresented: $showShareLyrics) { ShareSavedLyricsSheet().interactiveDismissDisabled() }
+        .onAppear {
+            let defaults = UserDefaults.standard
+            if !Self.countedLaunch {
+                Self.countedLaunch = true
+                defaults.set(defaults.integer(forKey: "app.openTime") + 1, forKey: "app.openTime")
+            }
+            // HomeScreen's milestones: the review prompt owns 10, 20 … 50; the lyrics request comes on
+            // the first open and every 15th up to 60 until the user agrees.
+            let n = defaults.integer(forKey: "app.openTime")
+            let review = n >= 10 && n % 10 == 0 && n <= 50
+            let args = ProcessInfo.processInfo.arguments
+            if args.contains("-ui-share-lyrics") {
+                showShareLyrics = true
+            } else if !args.contains("-ui-demo"), !review, n == 1 || n % 15 == 0, n <= 60, !SimpMusicLyricsAPI.helpBuild {
+                showShareLyrics = true
+            }
+        }
     }
 
     private var header: some View {
@@ -214,5 +235,60 @@ struct CollectionView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
         .task { if tracks == nil { tracks = (try? await InnerTube.shared.collectionTracks(collection.browseId)) ?? [] } }
+    }
+}
+
+/// ShareSavedLyricsDialog: asks to send found lyrics to SimpMusic Lyrics, anonymously or with a
+/// contributor name and e-mail.
+struct ShareSavedLyricsSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var anonymous = true
+    @State private var name = ""
+    @State private var email = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Ajude o SimpMusic Letras a construir o banco de dados de letras").font(Theme.labelSmall)
+            Text("Envie suas letras salvas para o banco de dados do SimpMusic Letras").font(Theme.bodySmall)
+            if !anonymous {
+                VStack(spacing: 8) {
+                    TextField("Nome do colaborador", text: $name).textFieldStyle(.roundedBorder)
+                    TextField("E-mail do colaborador", text: $email).textFieldStyle(.roundedBorder)
+                        .keyboardType(.emailAddress).textInputAutocapitalization(.never)
+                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(.red, lineWidth: !email.isEmpty && !email.contains("@") ? 1 : 0))
+                }
+                .font(Theme.bodySmall)
+                .padding(.vertical, 12)
+                .transition(.opacity.combined(with: .move(edge: .leading)))
+            }
+            Button { withAnimation { anonymous.toggle() } } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: anonymous ? "checkmark.square.fill" : "square").font(.system(size: 18))
+                    Text("Usar nome anônimo para contribuir").font(Theme.bodySmall)
+                }
+            }
+            .buttonStyle(.plain)
+            HStack(spacing: 16) {
+                Spacer()
+                Button("Depois") {
+                    // As onDoneReview(isDismissOnly = true): dismissing counts as another open.
+                    let d = UserDefaults.standard
+                    d.set(d.integer(forKey: "app.openTime") + 1, forKey: "app.openTime")
+                    dismiss()
+                }
+                Button("OK") {
+                    SimpMusicLyricsAPI.helpBuild = true
+                    SimpMusicLyricsAPI.contributorName = anonymous ? "" : name
+                    SimpMusicLyricsAPI.contributorEmail = anonymous ? "" : email
+                    dismiss()
+                }
+            }
+            .font(Theme.bodySmall)
+        }
+        .foregroundStyle(.white)
+        .padding(24)
+        .presentationDetents([.height(anonymous ? 240 : 360)])
+        .presentationBackground(Color(red: 0x24 / 255, green: 0x24 / 255, blue: 0x24 / 255))
+        .preferredColorScheme(.dark)
     }
 }

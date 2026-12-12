@@ -62,6 +62,7 @@ enum Lyrics {
               let json = try? JSONSerialization.jsonObject(with: data) else { return nil }
         let list: [[String: Any]] = (json as? [[String: Any]]) ?? ((json as? [String: Any]).map { ($0["data"] as? [[String: Any]]) ?? [$0] } ?? [])
         guard let best = list.max(by: { ($0["vote"] as? Int ?? 0) < ($1["vote"] as? Int ?? 0) }) else { return nil }
+        if let id = best["id"] as? String { SimpMusicLyricsAPI.lyricsMeta[track.id] = (id, best["vote"] as? Int ?? 0) }
         if let rich = best["richSyncLyrics"] as? String, !rich.isEmpty {
             let lines = parse(rich)
             if !lines.isEmpty { return lines }
@@ -172,6 +173,7 @@ enum Lyrics {
               let json = try? JSONSerialization.jsonObject(with: data) else { return nil }
         let object = (json as? [String: Any]) ?? ((json as? [[String: Any]])?.max { ($0["vote"] as? Int ?? 0) < ($1["vote"] as? Int ?? 0) })
         guard let lrc = object?["translatedLyric"] as? String, !lrc.isEmpty else { return nil }
+        if let id = object?["id"] as? String { SimpMusicLyricsAPI.translationMeta[videoId] = (id, object?["vote"] as? Int ?? 0) }
         let lines = parse(lrc)
         return lines.isEmpty ? nil : lines
     }
