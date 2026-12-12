@@ -35,11 +35,11 @@ Tirada do código (telas em `composeApp/.../ui/screen`, opções de `SettingScre
 | Estilo Apple Music | [x] | [x] |
 | Estilo SoundCloud | [x] | [x] |
 | Tela cheia / videoclipe com legendas | [x] | [x] |
-| Tela cheia gira para paisagem (FullScreenRotationImmersive do Android) | [ ] (actual do iOS vazio) | [x] |
+| Tela cheia gira para paisagem (FullScreenRotationImmersive do Android) | [x] | [x] |
 | Canvas Spotify / capa animada Apple Music | [x] | [ ] |
 | Comentários do vídeo | [x] | [x] |
 | Letras: fontes, palavra por palavra, tradução, romanização | [x] | [x] |
-| Letras: estilo Apple Music (desfoque, brilho) | [x] | [ ] parcial |
+| Letras: estilo Apple Music (desfoque, brilho) | [x] | [x] |
 | Letras: votar / enviar / tradução por IA | [x] | [ ] |
 | Velocidade e tom | [x] | [x] |
 | Temporizador de sono | [x] | [x] |

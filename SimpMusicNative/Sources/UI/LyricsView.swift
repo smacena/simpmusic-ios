@@ -110,8 +110,8 @@ struct LyricsView: View {
 
     /// The playhead between the player's quarter-second updates.
     private func clock(_ date: Date) -> Double {
-        let elapsed = player.isPlaying ? date.timeIntervalSince(anchor.date) : 0
-        return anchor.position + min(elapsed, 1) - Double(LyricsStore.offsetMs) / 1000
+        let base = player.isPlaying ? anchor.position + min(date.timeIntervalSince(anchor.date), 1) : player.position
+        return base - Double(LyricsStore.offsetMs) / 1000
     }
 
     @ViewBuilder
